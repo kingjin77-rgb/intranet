@@ -6,7 +6,7 @@
   const sb = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
 
   // 배포할 때마다 version.json 과 함께 올린다. 다르면 "새 버전" 안내를 띄운다.
-  const APP_VERSION = '6.6.0';
+  const APP_VERSION = '6.7.0';
 
   const STATUS_LABEL = { pending: '컨펌중', approved: '컨펌완료', rejected: '반려', none: '공유' };
 
@@ -451,6 +451,88 @@
     document.querySelectorAll('.me-av').forEach(el => { el.outerHTML = avatar(uid, parseInt(el.style.width, 10) || 28, 'me-av'); });
   }
 
+  // =====================================================================
+  // 채팅 2단계 인증 (v6.7): 무료 OTP 앱(구글 OTP 등). 켠 사람만, 채팅에 들어갈 때만 6자리를 묻는다
+  //   DB(014)가 'OTP 확인된 로그인(aal2)'이 아니면 그 사람의 채팅을 내어 주지 않는다
+  // =====================================================================
+  async function otpFactor() {
+    const { data } = await sb.auth.mfa.listFactors();
+    return ((data && data.totp) || []).find(f => f.status === 'verified') || null;
+  }
+  // 6자리 입력 창. 확인을 누르면 check(code) 를 부르고, 오류면 창에 보여주고 다시 받는다
+  function otpPrompt({ title, text, check, extra = '' }) {
+    return new Promise((resolve) => {
+      const w = document.createElement('div');
+      w.className = 'modal-back otp-modal';
+      w.innerHTML = `<div class="card modal" style="max-width:380px;text-align:center">
+        <h2>${title}</h2><p class="muted">${text}</p>${extra}
+        <input class="otp-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" aria-label="OTP 6자리">
+        <p class="otp-err" hidden></p>
+        <div class="btn-row" style="justify-content:center"><button class="btn" type="button" data-ok>확인</button><button class="btn ghost" type="button" data-cancel>취소</button></div></div>`;
+      document.body.appendChild(w);
+      const inp = w.querySelector('.otp-input'), err = w.querySelector('.otp-err'), ok = w.querySelector('[data-ok]');
+      const done = (v) => { w.remove(); resolve(v); };
+      const submit = async () => {
+        const code = inp.value.replace(/\D/g, '');
+        if (code.length !== 6) { err.hidden = false; err.textContent = '6자리 숫자를 넣어 주세요.'; return; }
+        ok.disabled = true;
+        try { await check(code); done(true); }
+        catch (e) { err.hidden = false; err.textContent = /invalid|expired|code/i.test(e.message || '') ? '코드가 맞지 않습니다. OTP 앱의 지금 숫자를 다시 넣어 주세요.' : errMsg(e); inp.select(); }
+        finally { ok.disabled = false; }
+      };
+      ok.onclick = submit;
+      inp.addEventListener('input', () => { if (inp.value.replace(/\D/g, '').length === 6) submit(); });
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
+      w.querySelector('[data-cancel]').onclick = () => done(false);
+      setTimeout(() => inp.focus(), 50);
+    });
+  }
+  async function verifyOtp(factorId, code) {
+    const { error } = await sb.auth.mfa.challengeAndVerify({ factorId, code });
+    if (error) throw error;
+  }
+  // 채팅 화면에 들어갈 때: OTP 를 켰고 이 로그인에서 아직 확인 안 했으면 6자리를 묻는다
+  async function unlockChat() {
+    if (!sb.auth.mfa) return true;
+    const { data } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (!data || data.nextLevel !== 'aal2' || data.currentLevel === 'aal2') return true;
+    const f = await otpFactor();
+    if (!f) return true;
+    return otpPrompt({ title: '🔐 채팅 잠금', text: 'OTP 앱(구글 OTP 등)에 보이는 <b>6자리</b>를 넣어 주세요.<br>이 기기에서는 로그아웃 전까지 다시 묻지 않습니다.', check: (c) => verifyOtp(f.id, c) });
+  }
+  async function paintOtpRow(row) {
+    if (!row) return;
+    if (!sb.auth.mfa) { row.innerHTML = '<span class="muted">이 브라우저에서는 쓸 수 없습니다.</span>'; return; }
+    const f = await otpFactor().catch(() => null);
+    row.innerHTML = f
+      ? '<span class="otp-on">✅ 켜짐 — 채팅에 들어갈 때 OTP 6자리를 묻습니다</span><button class="btn ghost sm" type="button" data-otp="off">끄기</button>'
+      : '<span class="muted">꺼짐 — 켜면 비밀번호가 새도 채팅은 못 봅니다 (무료 OTP 앱 필요)</span><button class="btn sm" type="button" data-otp="on">켜기</button>';
+    row.querySelector('[data-otp]').onclick = () => (f ? otpOff(f, row) : otpOn(row));
+  }
+  async function otpOn(row) {
+    // 전에 끝내지 못한 등록이 있으면 정리하고 새로
+    const { data: list } = await sb.auth.mfa.listFactors();
+    for (const x of ((list && list.all) || []).filter(x => x.status !== 'verified')) await sb.auth.mfa.unenroll({ factorId: x.id });
+    const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: '인트라넷 채팅 ' + new Date().toISOString().slice(0, 10) });
+    if (error) return toast(errMsg(error), true);
+    const ok = await otpPrompt({
+      title: '🔐 채팅 2단계 인증 켜기',
+      text: '① 휴대폰에 <b>구글 OTP</b>(Google Authenticator) 앱을 설치합니다 (무료)<br>② 앱에서 <b>＋ → QR 코드 스캔</b>으로 아래 그림을 찍습니다<br>③ 앱에 나온 <b>6자리</b>를 넣습니다',
+      extra: `<img class="otp-qr" src="${esc(data.totp.qr_code)}" alt="OTP 등록 QR 코드"><p class="muted otp-secret">QR이 안 되면 앱에 이 키를 직접 입력: <code>${esc(data.totp.secret)}</code></p>`,
+      check: (c) => verifyOtp(data.id, c),
+    });
+    if (!ok) { await sb.auth.mfa.unenroll({ factorId: data.id }).catch(() => {}); return; }
+    toast('🔐 채팅 2단계 인증을 켰습니다. 다른 기기에서는 채팅에 들어갈 때 6자리를 묻습니다.');
+    paintOtpRow(row);
+  }
+  async function otpOff(f, row) {
+    const ok = await otpPrompt({
+      title: '🔓 2단계 인증 끄기', text: '본인 확인을 위해 OTP 앱의 <b>6자리</b>를 넣어 주세요.',
+      check: async (c) => { await verifyOtp(f.id, c); const { error } = await sb.auth.mfa.unenroll({ factorId: f.id }); if (error) throw error; await sb.auth.refreshSession(); },
+    });
+    if (ok) { toast('2단계 인증을 껐습니다.'); paintOtpRow(row); }
+  }
+
   // ----- 내 정보: 아바타(사진·캐릭터) · 화면 테마 · 비밀번호 -----
   function openProfileDialog(profile) {
     if (document.getElementById('meDialog')) return;
@@ -474,6 +556,8 @@
         <div class="seg" id="fsSeg">${[['1', '보통'], ['2', '크게'], ['3', '아주 크게']].map(([k, v]) => `<button type="button" data-fs="${k}"${(document.documentElement.dataset.fs || '2') === k ? ' class="on"' : ''}>${v}</button>`).join('')}</div>
         <h3>화면</h3>
         <div class="seg" id="themeSeg">${[['light', '밝게'], ['dark', '어둡게']].map(([k, v]) => `<button type="button" data-theme="${k}"${theme === k ? ' class="on"' : ''}>${v}</button>`).join('')}</div>
+        <h3>🔐 채팅 2단계 인증</h3>
+        <div class="otp-row" id="otpRow"><span class="muted">확인 중…</span></div>
         <div class="btn-row">
           <button class="btn ghost" type="button" id="pwOpen">🔑 비밀번호 변경</button>
           <button class="btn" type="button" data-close style="margin-left:auto">닫기</button>
@@ -483,6 +567,7 @@
     const close = () => wrap.remove();
     wrap.addEventListener('click', (e) => { if (e.target === wrap || e.target.closest('[data-close]')) close(); });
     wrap.querySelector('#pwOpen').onclick = () => { close(); openPasswordDialog(); };
+    paintOtpRow(wrap.querySelector('#otpRow'));
     wrap.querySelector('#fsSeg').onclick = (e) => {
       const b = e.target.closest('[data-fs]'); if (!b) return;
       if (b.dataset.fs === '2') delete document.documentElement.dataset.fs; else document.documentElement.dataset.fs = b.dataset.fs;
@@ -1130,5 +1215,5 @@
     (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
   }
 
-  window.App = { isHtml, loadHtmlText, htmlFrame, openInbox: () => myProfile && openInbox(myProfile), alertState, hasV64, openProfile: () => myProfile && openProfileDialog(myProfile), honor, avatar, avColor, people, remember, signAvatars, sendMail, setTheme, hasV6, V6_NOTICE_TEXT, saveFile, dueBadge, hasV5, V5_NOTICE, logActivity, attachMention, hasV4, V4_NOTICE, refreshChatBadge: () => refreshChat(), snapshotFile, uploadFile, sb, cfg, configured, esc, fmtDate, fmtSize, statusBadge, toast, errMsg, copyText, pageUrl, requireAuth, loadMembers, loadScript, fileIcon, setBadge, hasV2, V2_NOTICE, hasV3, V3_NOTICE, TASK_STATUS, CONSULT_STATUS, ymdLocal, ddayDate, loadCases, EVENT_KIND, fmtWon, dday, openPasswordDialog, STATUS_LABEL };
+  window.App = { unlockChat, isHtml, loadHtmlText, htmlFrame, openInbox: () => myProfile && openInbox(myProfile), alertState, hasV64, openProfile: () => myProfile && openProfileDialog(myProfile), honor, avatar, avColor, people, remember, signAvatars, sendMail, setTheme, hasV6, V6_NOTICE_TEXT, saveFile, dueBadge, hasV5, V5_NOTICE, logActivity, attachMention, hasV4, V4_NOTICE, refreshChatBadge: () => refreshChat(), snapshotFile, uploadFile, sb, cfg, configured, esc, fmtDate, fmtSize, statusBadge, toast, errMsg, copyText, pageUrl, requireAuth, loadMembers, loadScript, fileIcon, setBadge, hasV2, V2_NOTICE, hasV3, V3_NOTICE, TASK_STATUS, CONSULT_STATUS, ymdLocal, ddayDate, loadCases, EVENT_KIND, fmtWon, dday, openPasswordDialog, STATUS_LABEL };
 })();

@@ -1137,3 +1137,14 @@ body.present .html-pt { position: fixed; inset: 0; width: 100vw; height: 100vh; 
 .present-bar button { border: 0; border-radius: 8px; padding: 8px 12px; background: rgba(20, 24, 33, .72); color: #fff; font-size: 14px; cursor: pointer; }
 .present-bar.idle { opacity: 0; }
 .present-msg { color: #fff; font-family: sans-serif; padding: 40px; text-align: center; }
+
+/* v6.7 채팅 2단계 인증 */
+.otp-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.otp-row > span { flex: 1; min-width: 180px; }
+.otp-on { color: #2b8a3e; font-weight: 600; }
+.otp-input { display: block; margin: 14px auto 6px; width: 190px; text-align: center; font-size: calc(26px * var(--fs)); letter-spacing: .35em; padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); }
+.otp-err { color: #e03131; font-size: calc(13px * var(--fs)); margin: 4px 0; }
+.otp-qr { width: 180px; height: 180px; background: #fff; padding: 8px; border-radius: 10px; border: 1px solid var(--border); }
+.otp-secret code { word-break: break-all; font-size: 12px; }
+.otp-modal { z-index: 300; }
+.chat-locked { padding: 40px 16px; text-align: center; }
