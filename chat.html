@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=6.6.0">
+<link rel="stylesheet" href="style.css?v=6.7.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=6.6.0"></script>
-<script src="app.js?v=6.6.0"></script>
-<script src="video.js?v=6.6.0"></script>
+<script src="config.js?v=6.7.0"></script>
+<script src="app.js?v=6.7.0"></script>
+<script src="video.js?v=6.7.0"></script>
 </head>
 <body class="chat-page">
 <main class="chat-wrap" id="wrap">
@@ -90,6 +90,17 @@
   if (!(await App.hasV4())) {
     wrap.innerHTML = `<div class="container">${App.V4_NOTICE}</div>`;
     return;
+  }
+
+  // 🔐 채팅 2단계 인증을 켠 사람: 이 로그인에서 OTP 6자리를 확인해야 채팅이 열린다 (DB 도 그 전엔 내용을 주지 않음)
+  if (!(await App.unlockChat())) {
+    wrap.hidden = true;
+    const lock = document.createElement('div');
+    lock.className = 'container chat-locked';
+    lock.innerHTML = `<div class="card"><h2>🔐 채팅이 잠겨 있습니다</h2><p class="muted">2단계 인증을 켠 계정입니다. OTP 앱의 6자리를 넣으면 열립니다.</p><button class="btn" type="button" id="unlockBtn">🔓 잠금 풀기</button></div>`;
+    wrap.before(lock);
+    while (!(await new Promise(r => { lock.querySelector('#unlockBtn').onclick = () => App.unlockChat().then(r); }))) { /* 다시 누를 때까지 */ }
+    lock.remove(); wrap.hidden = false; fit();
   }
 
   const ONLINE_MS = 2 * 60 * 1000;
