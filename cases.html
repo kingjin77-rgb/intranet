@@ -12,10 +12,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=6.7.0">
+<link rel="stylesheet" href="style.css?v=7.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=6.7.0"></script>
-<script src="app.js?v=6.7.0"></script>
+<script src="config.js?v=7.0.0"></script>
+<script src="app.js?v=7.0.0"></script>
 </head>
 <body>
 <main class="container">
@@ -38,6 +38,7 @@
     </div>
     <label for="cMemo">메모 (선택)</label>
     <textarea id="cMemo" maxlength="2000"></textarea>
+    <div class="vis-box" id="cVis" hidden></div>
     <div class="btn-row"><button class="btn" type="submit">등록</button><button class="btn ghost" type="button" id="cancelNew">취소</button></div>
   </form>
 
@@ -52,6 +53,7 @@
 (async () => {
   const { sb, esc, fmtDate, toast, errMsg } = App;
   const me = await App.requireAuth();
+  const vis = await App.visPicker(document.getElementById('cVis'));
   if (!(await App.hasV2())) { document.getElementById('v2').innerHTML = App.V2_NOTICE; document.getElementById('list').innerHTML = ''; return; }
 
   let cases = [], counts = {}, nextEvent = {}, tab = 'open';
@@ -79,7 +81,7 @@
     list.innerHTML = rows.map(c => {
       const ev = nextEvent[c.id];
       return `<a class="doc-item" href="case.html?id=${encodeURIComponent(c.id)}">
-        <div class="row1"><span>⚖️</span><span class="title">${esc(c.name)}</span>
+        <div class="row1"><span>⚖️</span><span class="title">${esc(c.name)}</span>${App.teamBadge(c.team_id)}
           ${ev ? `<span class="badge myturn">${App.dday(ev.starts_at)}</span>` : ''}</div>
         <div class="meta">
           ${c.client ? `<span>👤 ${esc(c.client)}</span>` : ''}
@@ -98,6 +100,7 @@
     const v = id => document.getElementById(id).value.trim() || null;
     const { data, error } = await sb.from('cases').insert({
       name: v('cName'), client: v('cClient'), court: v('cCourt'), case_no: v('cNo'), memo: v('cMemo'), created_by: me.id,
+      ...(vis.get() === undefined ? {} : { team_id: vis.get() }),
     }).select('id').single();
     if (error) return toast(errMsg(error), true);
     location.href = `case.html?id=${encodeURIComponent(data.id)}`;

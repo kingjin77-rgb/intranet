@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=6.7.0">
+<link rel="stylesheet" href="style.css?v=7.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=6.7.0"></script>
-<script src="app.js?v=6.7.0"></script>
-<script src="video.js?v=6.7.0"></script>
+<script src="config.js?v=7.0.0"></script>
+<script src="app.js?v=7.0.0"></script>
+<script src="video.js?v=7.0.0"></script>
 </head>
 <body class="chat-page">
 <main class="chat-wrap" id="wrap">
@@ -116,10 +116,14 @@
   const online = (uid) => presence[uid] && Date.now() - new Date(presence[uid]) < ONLINE_MS;
   const activeIds = () => Object.values(people).filter(p => p.active).map(p => p.id);
   function audience(room) {
-    return room.kind === 'all' ? activeIds() : (membersOf[room.id] || []).map(m => m.user_id);
+    if (room.kind === 'all') return activeIds();
+    // 팀방: 그 팀원 + 관리자 (DB 도 같은 규칙으로만 보여 줌)
+    if (room.kind === 'team') return Object.values(people).filter(p => p.active && (p.role === 'admin' || p.team_id === room.team_id)).map(p => p.id);
+    return (membersOf[room.id] || []).map(m => m.user_id);
   }
   function roomName(room) {
     if (room.kind === 'all') return '📢 전체';
+    if (room.kind === 'team') return `🔒 ${room.name || '팀'}방`;
     if (room.kind === 'dm') {
       const other = audience(room).find(u => u !== me.id);
       return other ? nameOf(other) : '(나간 대화)';
@@ -169,7 +173,8 @@
     (recent.data || []).forEach(x => { if (!lastMsg[x.room_id]) lastMsg[x.room_id] = x; });
     // 전체방은 맨 위, 나머지는 최근 대화 순 (1:1은 메시지가 있을 때만)
     rooms = rooms.filter(x => x.kind !== 'dm' || lastMsg[x.id] || new Date(x.last_message_at) - new Date(x.created_at) > 1000 || x.id === (current && current.id));
-    rooms.sort((a, b) => (b.kind === 'all') - (a.kind === 'all') || new Date(b.last_message_at) - new Date(a.last_message_at));
+    const pin = (x) => (x.kind === 'all' ? 2 : x.kind === 'team' ? 1 : 0);   // 전체방 → 팀방 → 최근 대화
+    rooms.sort((a, b) => pin(b) - pin(a) || new Date(b.last_message_at) - new Date(a.last_message_at));
     renderRooms();
     if (current) {
       const fresh = rooms.find(x => x.id === current.id) || (await sb.from('chat_rooms').select('*').eq('id', current.id).maybeSingle()).data;
@@ -186,7 +191,7 @@
       const n = unread[r.id] || 0;
       const lm = lastMsg[r.id];
       return `<button class="room${current && current.id === r.id ? ' active' : ''}" data-id="${r.id}">
-        <span class="room-av">${r.kind === 'dm' && other ? avatar(other) : `<span class="xc-avatar" style="background:${r.kind === 'all' ? '#1a4f8a' : '#7c3aed'}">${r.kind === 'all' ? '📢' : '👥'}</span>`}
+        <span class="room-av">${r.kind === 'dm' && other ? avatar(other) : `<span class="xc-avatar" style="background:${r.kind === 'all' ? '#1a4f8a' : r.kind === 'team' ? '#b35c00' : '#7c3aed'}">${r.kind === 'all' ? '📢' : r.kind === 'team' ? '🔒' : '👥'}</span>`}
           ${other && online(other) ? '<span class="dot-on" title="접속 중"></span>' : ''}</span>
         <span class="room-main">
           <span class="room-top"><b>${esc(roomName(r))}</b>${r.kind === 'group' ? `<span class="muted"> ${audience(r).length}</span>` : ''}
@@ -214,7 +219,7 @@
       sub = other && online(other) ? '🟢 접속 중' : seen ? `${fmtWhen(seen)} 마지막 접속` : '';
     } else {
       const on = aud.filter(online).length;
-      sub = `${aud.length}명${on ? ` · 🟢 ${on}명 접속 중` : ''}`;
+      sub = `${current.kind === 'team' ? '팀원·관리자만 · ' : ''}${aud.length}명${on ? ` · 🟢 ${on}명 접속 중` : ''}`;
     }
     document.getElementById('roomSub').textContent = sub;
     document.getElementById('roomMenuBtn').hidden = current.kind !== 'group';

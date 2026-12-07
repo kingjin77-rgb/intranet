@@ -12,10 +12,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=6.7.0">
+<link rel="stylesheet" href="style.css?v=7.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=6.7.0"></script>
-<script src="app.js?v=6.7.0"></script>
+<script src="config.js?v=7.0.0"></script>
+<script src="app.js?v=7.0.0"></script>
 </head>
 <body>
 <main class="container">
@@ -37,6 +37,7 @@
       <div><label for="tCase">사건 (선택)</label><select id="tCase"><option value="">사건 없음</option></select></div>
     </div>
     <label for="tMemo">설명 (선택)</label><textarea id="tMemo" maxlength="2000" placeholder="참고 자료, 요청 사항"></textarea>
+    <div class="vis-box" id="tVis" hidden></div>
     <div class="btn-row"><button class="btn" type="submit">지시하기</button><button class="btn ghost" type="button" id="cancelBtn">취소</button></div>
   </form>
 
@@ -55,6 +56,7 @@
 (async () => {
   const { sb, esc, toast, errMsg } = App;
   const me = await App.requireAuth();
+  const vis = await App.visPicker(document.getElementById('tVis'), { teamWord: '·담당자만' });
   if (!(await App.hasV3())) { document.getElementById('v3').innerHTML = App.V3_NOTICE; document.getElementById('list').innerHTML = ''; document.getElementById('newBtn').hidden = true; return; }
   const params = new URLSearchParams(location.search);
   const members = await App.loadMembers();
@@ -91,7 +93,7 @@
       return `<div class="task${t.status === 'done' ? ' done' : ''}${late ? ' late' : ''}" data-id="${t.id}">
         <input type="checkbox" class="task-check" ${t.status === 'done' ? 'checked' : ''} ${canEdit ? '' : 'disabled'} aria-label="완료">
         <div class="task-body">
-          <div class="task-title">${esc(t.title)}</div>
+          <div class="task-title">${esc(t.title)} ${App.teamBadge(t.team_id)}</div>
           ${t.memo ? `<div class="task-memo">${esc(t.memo)}</div>` : ''}
           <div class="meta">
             <span>👤 ${esc(nameOf[t.assignee_id] || '(퇴사자)')}</span>
@@ -143,6 +145,7 @@
       case_id: document.getElementById('tCase').value || null,
       memo: document.getElementById('tMemo').value.trim() || null,
       created_by: me.id,
+      ...(vis.get() === undefined ? {} : { team_id: vis.get() }),
     };
     const { error } = await sb.from('tasks').insert(row);
     if (error) return toast(errMsg(error), true);

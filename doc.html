@@ -14,13 +14,13 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=6.7.0">
+<link rel="stylesheet" href="style.css?v=7.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=6.7.0"></script>
-<script src="app.js?v=6.7.0"></script>
-<script src="video.js?v=6.7.0"></script>
-<script src="viewer.js?v=6.7.0"></script>
-<script src="diff.js?v=6.7.0"></script>
+<script src="config.js?v=7.0.0"></script>
+<script src="app.js?v=7.0.0"></script>
+<script src="video.js?v=7.0.0"></script>
+<script src="viewer.js?v=7.0.0"></script>
+<script src="diff.js?v=7.0.0"></script>
 </head>
 <body>
 <main class="container">
@@ -43,6 +43,7 @@
       <a class="btn ghost" id="openBtn" target="_blank" rel="noopener">새 창에서 열기</a>
       <a class="btn ghost" id="downloadBtn">다운로드</a>
       <a class="btn ghost" id="resubmitBtn" hidden>📝 수정본 올리기</a>
+      <button class="btn ghost" id="visBtn" hidden>🔒 공개 범위</button>
       <button class="btn ghost" id="deleteBtn" hidden style="color:var(--bad)">삭제</button>
     </div>
     <div class="notice" id="rejectedNotice" hidden></div>
@@ -161,6 +162,7 @@
 
   // ----- 문서 정보 + 뷰어 -----
   document.getElementById('title').textContent = doc.title;
+  App.loadTeams().then(() => { if (doc.team_id) document.getElementById('title').insertAdjacentHTML('beforeend', ' ' + App.teamBadge(doc.team_id)); });
   document.getElementById('meta').textContent = doc.kind === 'form'
     ? `${nameOf[doc.uploader_id] || ''} · ${fmtDate(doc.created_at)} · 📝 ${(doc.form && doc.form.type) || '양식'}${doc.version > 1 ? ` · v${doc.version}` : ''}`
     : `${nameOf[doc.uploader_id] || ''} · ${fmtDate(doc.created_at)} · ${doc.file_name} ${fmtSize(doc.file_size)}${doc.version > 1 ? ` · v${doc.version}` : ''}`;
@@ -356,6 +358,28 @@
       };
     }
 
+  }
+
+  // 공개 범위 바꾸기 (올린 사람·관리자, 모든 버전에 함께)
+  if ((doc.uploader_id === me.id || me.role === 'admin') && (await App.loadTeams()) && App.teamChoices(me).length) {
+    const vb = document.getElementById('visBtn');
+    vb.hidden = false;
+    vb.textContent = doc.team_id ? `🔒 ${App.teamName(doc.team_id)}만 (바꾸기)` : '🌐 전체 공개 (바꾸기)';
+    vb.onclick = async () => {
+      const w = document.createElement('div');
+      w.className = 'modal-back';
+      w.innerHTML = `<div class="card modal" style="max-width:440px"><h2>공개 범위</h2><div class="vis-box" id="visPick"></div>
+        <p class="muted" style="font-size:.9em">모든 버전(v1·v2…)에 함께 적용됩니다. 팀으로 바꾸면 다른 팀 직원은 이 문서·파일·코멘트를 볼 수 없습니다.</p>
+        <div class="btn-row"><button class="btn" type="button" data-ok>저장</button><button class="btn ghost" type="button" data-cancel>취소</button></div></div>`;
+      document.body.appendChild(w);
+      const pick = await App.visPicker(w.querySelector('#visPick'), { value: doc.team_id });
+      w.querySelector('[data-cancel]').onclick = () => w.remove();
+      w.querySelector('[data-ok]').onclick = async () => {
+        const { error } = await sb.rpc('set_doc_team', { p_doc: doc.id, p_team: pick.get() || null });
+        if (error) return toast(errMsg(error), true);
+        w.remove(); toast('공개 범위를 바꿨습니다.'); setTimeout(() => location.reload(), 600);
+      };
+    };
   }
 
   if (doc.uploader_id === me.id || me.role === 'admin') {
