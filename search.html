@@ -12,10 +12,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=7.0.0">
+<link rel="stylesheet" href="style.css?v=7.0.1">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=7.0.0"></script>
-<script src="app.js?v=7.0.0"></script>
+<script src="config.js?v=7.0.1"></script>
+<script src="app.js?v=7.0.1"></script>
 </head>
 <body>
 <main class="container" style="max-width:860px">
@@ -59,7 +59,7 @@
         .or(`title.ilike.${like},description.ilike.${like},file_name.ilike.${like}`).order('created_at', { ascending: false }).limit(LIMIT),
         r => ({ href: `doc.html?id=${encodeURIComponent(r.id)}`, icon: r.kind === 'form' ? '📝' : fileIcon(r.file_type, r.file_name), title: r.title,
                 body: r.description || r.file_name, meta: [r.case_name && '⚖️ ' + r.case_name, r.uploader_name, fmtDate(r.created_at)] })],
-      ['comments', '💬 코멘트', sb.from('comments').select('id,doc_id,body,created_at,profiles(name),documents(title)').ilike('body', like).order('created_at', { ascending: false }).limit(LIMIT),
+      ['comments', '💬 코멘트', sb.from('comments').select('id,doc_id,body,created_at,profiles!comments_user_id_fkey(name),documents(title)').ilike('body', like).order('created_at', { ascending: false }).limit(LIMIT),
         r => ({ href: `doc.html?id=${encodeURIComponent(r.doc_id)}`, icon: '💬', title: (r.documents && r.documents.title) || '문서', body: r.body,
                 meta: [r.profiles && r.profiles.name, fmtDate(r.created_at)] })],
     ];
