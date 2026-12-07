@@ -6,7 +6,7 @@
   const sb = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
 
   // 배포할 때마다 version.json 과 함께 올린다. 다르면 "새 버전" 안내를 띄운다.
-  const APP_VERSION = '6.7.0';
+  const APP_VERSION = '7.0.0';
 
   const STATUS_LABEL = { pending: '컨펌중', approved: '컨펌완료', rejected: '반려', none: '공유' };
 
@@ -375,6 +375,44 @@
       el.classList.toggle('warn', !bellUnread && bellOff);
     });
   }
+  // =====================================================================
+  // 팀 (v7.0): 집단영업팀 · 조합팀 · 등기팀. team_id 없음 = 전체 공개, 있으면 그 팀원 + 관리자만
+  // =====================================================================
+  let _teams;
+  async function loadTeams() {
+    if (_teams === undefined) {
+      const { data, error } = await sb.from('teams').select('*').order('sort');
+      _teams = !error && Array.isArray(data) ? data : null;   // null = 015 실행 전
+    }
+    return _teams;
+  }
+  const teamName = (id) => ((_teams || []).find(t => t.id === id) || {}).name || id || '';
+  const teamBadge = (id) => (id ? `<span class="badge team-badge" title="${esc(teamName(id))}과 관리자만 볼 수 있습니다">🔒 ${esc(teamName(id))}</span>` : '');
+  // 내가 고를 수 있는 공개 범위: 전체 공개 + (관리자는 모든 팀, 팀원은 내 팀)
+  function teamChoices(me) {
+    if (!_teams) return [];
+    return me && me.role === 'admin' ? _teams : _teams.filter(t => me && t.id === me.team_id);
+  }
+  // [🌐 전체 공개 | 🔒 ○○팀만] 고르는 칸. 015 전이거나 고를 팀이 없으면 숨김. get() 은 undefined(=보내지 않음) / null / 팀 id
+  async function visPicker(el, { value = null, label = '공개 범위', allLabel = '🌐 전체 공개', teamWord = '만' } = {}) {
+    const teams = await loadTeams();
+    const me = myProfile;
+    const opts = teamChoices(me);
+    if (!el) return { get: () => undefined };
+    if (!teams || !opts.length) { el.hidden = true; el.innerHTML = ''; return { get: () => (teams ? null : undefined), set() {} }; }
+    let cur = value && (opts.some(t => t.id === value) || (me && me.role === 'admin')) ? value : null;
+    const paint = () => {
+      el.hidden = false;
+      el.innerHTML = `<span class="vis-label">${esc(label)}</span><div class="seg vis-seg">
+        <button type="button" data-team=""${cur ? '' : ' class="on"'}>${allLabel}</button>
+        ${opts.map(t => `<button type="button" data-team="${esc(t.id)}"${cur === t.id ? ' class="on"' : ''}>🔒 ${esc(t.name)}${teamWord}</button>`).join('')}</div>
+        <span class="vis-hint muted">${cur ? `${esc(teamName(cur))}과 관리자(대표·변호사님)만 볼 수 있습니다` : '모든 직원이 볼 수 있습니다'}</span>`;
+    };
+    paint();
+    el.onclick = (e) => { const b = e.target.closest('[data-team]'); if (!b) return; cur = b.dataset.team || null; paint(); };
+    return { get: () => cur, set: (v) => { cur = v || null; paint(); } };
+  }
+
   let _hasV64;
   function hasV64() {
     if (_hasV64 === undefined) _hasV64 = sb.from('notifications').select('id').limit(1).then(({ data, error }) => !error && Array.isArray(data));
@@ -1215,5 +1253,5 @@
     (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
   }
 
-  window.App = { unlockChat, isHtml, loadHtmlText, htmlFrame, openInbox: () => myProfile && openInbox(myProfile), alertState, hasV64, openProfile: () => myProfile && openProfileDialog(myProfile), honor, avatar, avColor, people, remember, signAvatars, sendMail, setTheme, hasV6, V6_NOTICE_TEXT, saveFile, dueBadge, hasV5, V5_NOTICE, logActivity, attachMention, hasV4, V4_NOTICE, refreshChatBadge: () => refreshChat(), snapshotFile, uploadFile, sb, cfg, configured, esc, fmtDate, fmtSize, statusBadge, toast, errMsg, copyText, pageUrl, requireAuth, loadMembers, loadScript, fileIcon, setBadge, hasV2, V2_NOTICE, hasV3, V3_NOTICE, TASK_STATUS, CONSULT_STATUS, ymdLocal, ddayDate, loadCases, EVENT_KIND, fmtWon, dday, openPasswordDialog, STATUS_LABEL };
+  window.App = { loadTeams, teamName, teamBadge, teamChoices, visPicker, me: () => myProfile, unlockChat, isHtml, loadHtmlText, htmlFrame, openInbox: () => myProfile && openInbox(myProfile), alertState, hasV64, openProfile: () => myProfile && openProfileDialog(myProfile), honor, avatar, avColor, people, remember, signAvatars, sendMail, setTheme, hasV6, V6_NOTICE_TEXT, saveFile, dueBadge, hasV5, V5_NOTICE, logActivity, attachMention, hasV4, V4_NOTICE, refreshChatBadge: () => refreshChat(), snapshotFile, uploadFile, sb, cfg, configured, esc, fmtDate, fmtSize, statusBadge, toast, errMsg, copyText, pageUrl, requireAuth, loadMembers, loadScript, fileIcon, setBadge, hasV2, V2_NOTICE, hasV3, V3_NOTICE, TASK_STATUS, CONSULT_STATUS, ymdLocal, ddayDate, loadCases, EVENT_KIND, fmtWon, dday, openPasswordDialog, STATUS_LABEL };
 })();

@@ -12,10 +12,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=6.7.0">
+<link rel="stylesheet" href="style.css?v=7.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=6.7.0"></script>
-<script src="app.js?v=6.7.0"></script>
+<script src="config.js?v=7.0.0"></script>
+<script src="app.js?v=7.0.0"></script>
 </head>
 <body>
 <main class="container">
@@ -37,6 +37,7 @@
       <div><label for="tCat">분류</label><select id="tCat"></select></div>
     </div>
     <label for="tMemo">설명 (선택)</label><input type="text" id="tMemo" maxlength="300" placeholder="예) 2026년 개정 서식">
+    <div class="vis-box" id="tVis" hidden></div>
     <div class="btn-row"><button class="btn" type="submit" id="saveBtn">올리기</button><button class="btn ghost" type="button" id="cancelBtn">취소</button></div>
   </form>
 
@@ -48,6 +49,7 @@
 (async () => {
   const { sb, esc, fmtDate, fmtSize, toast, errMsg, fileIcon } = App;
   const me = await App.requireAuth();
+  const vis = await App.visPicker(document.getElementById('tVis'));
   if (!(await App.hasV3())) { document.getElementById('v3').innerHTML = App.V3_NOTICE; document.getElementById('list').innerHTML = ''; document.getElementById('newBtn').hidden = true; return; }
   const CATS = ['위임장', '내용증명', '계약서', '소장·서면', '신청서', '기타'];
   let items = [], cat = '';
@@ -69,7 +71,7 @@
     el.innerHTML = rows.map(i => `<div class="lib-item" data-id="${i.id}">
       <div class="lib-icon">${fileIcon(i.file_type, i.file_name)}</div>
       <div class="lib-body">
-        <div class="task-title">${esc(i.title)}</div>
+        <div class="task-title">${esc(i.title)} ${App.teamBadge(i.team_id)}</div>
         <div class="meta"><span class="badge none">${esc(i.category)}</span>${i.memo ? `<span>${esc(i.memo)}</span>` : ''}<span>${esc(i.file_name)} ${fmtSize(i.file_size)}</span></div>
       </div>
       <div class="lib-actions">
@@ -114,6 +116,7 @@
       title: document.getElementById('tTitle').value.trim(), category: document.getElementById('tCat').value,
       memo: document.getElementById('tMemo').value.trim() || null, file_path: path, file_name: f.name,
       file_type: f.type || ext, file_size: f.size, uploaded_by: me.id,
+      ...(vis.get() === undefined ? {} : { team_id: vis.get() }),
     });
     btn.disabled = false;
     if (error) { await sb.storage.from('docs').remove([path]); return toast(errMsg(error), true); }

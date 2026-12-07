@@ -12,10 +12,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=6.7.0">
+<link rel="stylesheet" href="style.css?v=7.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=6.7.0"></script>
-<script src="app.js?v=6.7.0"></script>
+<script src="config.js?v=7.0.0"></script>
+<script src="app.js?v=7.0.0"></script>
 </head>
 <body>
 <main class="container">
@@ -122,6 +122,7 @@
     c = data;
     document.title = `${c.name} · 사내 인트라넷`;
     document.getElementById('cTitle').textContent = c.name;
+    App.loadTeams().then(() => { if (c.team_id) document.getElementById('cTitle').insertAdjacentHTML('beforeend', ' ' + App.teamBadge(c.team_id)); });
     document.getElementById('cMeta').textContent = [c.client && `의뢰인 ${c.client}`, c.court, c.case_no].filter(Boolean).join(' · ');
     document.getElementById('cMemo').textContent = c.memo || '';
     document.getElementById('cStatus').innerHTML = c.status === 'open' ? '<span class="badge pending">진행중</span>' : '<span class="badge none">종결</span>';

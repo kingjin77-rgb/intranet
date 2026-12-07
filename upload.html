@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=6.7.0">
+<link rel="stylesheet" href="style.css?v=7.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=6.7.0"></script>
-<script src="app.js?v=6.7.0"></script>
-<script src="video.js?v=6.7.0"></script>
+<script src="config.js?v=7.0.0"></script>
+<script src="app.js?v=7.0.0"></script>
+<script src="video.js?v=7.0.0"></script>
 </head>
 <body>
 <main class="container" style="max-width:640px">
@@ -34,6 +34,7 @@
       <label for="caseSelect">사건 (선택)</label>
       <select id="caseSelect"><option value="">사건 없음</option></select>
     </div>
+    <div class="vis-box" id="visBox" hidden></div>
 
     <div id="fileSection">
       <label for="file" id="fileLabel">파일 (최대 50MB)</label>
@@ -98,6 +99,8 @@
   const params = new URLSearchParams(location.search);
   const v2 = await App.hasV2();
   let mode = 'file', prev = null;
+  // 공개 범위 (015 전이면 숨김)
+  let vis = await App.visPicker(document.getElementById('visBox'));
   const prevApprovers = [];
 
   const members = (await App.loadMembers()).filter(m => m.id !== me.id);
@@ -176,6 +179,7 @@
     const { data } = await sb.from('document_summary').select('*').eq('id', params.get('prev')).maybeSingle();
     if (data) {
       prev = data;
+      if (data.team_id) vis = await App.visPicker(document.getElementById('visBox'), { value: data.team_id });
       document.getElementById('pageTitle').textContent = `수정본 올리기 (v${(data.version || 1) + 1})`;
       document.getElementById('prevNotice').hidden = false;
       document.getElementById('prevNotice').innerHTML = `<b>${esc(data.title)}</b> (v${data.version || 1})의 수정본입니다. 이전 버전과 코멘트는 그대로 남고, 새 버전으로 다시 컨펌을 받습니다.`;
@@ -331,9 +335,10 @@
       let form;
       try { form = collectForm(); } catch (err) { return toast(err.message, true); }
       btn.disabled = true;
-      const { data: docId, error } = await sb.rpc('create_document_v2', {
+      const team = vis.get();
+      const { data: docId, error } = await sb.rpc(team === undefined ? 'create_document_v2' : 'create_document_v2t', {
         ...common, ...extra, p_file_path: null, p_file_name: null, p_file_type: null, p_file_size: null,
-        p_kind: 'form', p_form: form,
+        p_kind: 'form', p_form: form, ...(team === undefined ? {} : { p_team: team }),
       });
       btn.disabled = false;
       if (error) return toast(errMsg(error), true);
@@ -367,7 +372,10 @@
     progress.textContent = '등록 중…';
     const [main, ...rest] = uploaded;
     const fileArgs = { p_file_path: main.path, p_file_name: main.name, p_file_type: main.type, p_file_size: main.size };
-    const { data: docId, error } = rest.length
+    const team = vis.get();
+    const { data: docId, error } = team !== undefined
+      ? await sb.rpc('create_document_v4', { ...common, ...fileArgs, ...extra, p_extra_files: rest, p_team: team })
+      : rest.length
       ? await sb.rpc('create_document_v3', { ...common, ...fileArgs, ...extra, p_extra_files: rest })
       : v2
         ? await sb.rpc('create_document_v2', { ...common, ...fileArgs, ...extra, p_kind: 'file', p_form: null })

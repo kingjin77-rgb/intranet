@@ -1148,3 +1148,11 @@ body.present .html-pt { position: fixed; inset: 0; width: 100vw; height: 100vh; 
 .otp-secret code { word-break: break-all; font-size: 12px; }
 .otp-modal { z-index: 300; }
 .chat-locked { padding: 40px 16px; text-align: center; }
+
+/* v7.0 팀: 공개 범위 · 팀 배지 */
+.badge.team-badge { background: #fff1e6; color: #b35c00; border: 1px solid #ffd8a8; }
+.vis-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
+.vis-label { font-weight: 700; }
+.vis-seg { flex-wrap: wrap; }
+.vis-hint { font-size: calc(12.5px * var(--fs)); width: 100%; }
+.room-team .room-name::before { content: '👥 '; }

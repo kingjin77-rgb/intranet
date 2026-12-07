@@ -14,10 +14,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=6.7.0">
+<link rel="stylesheet" href="style.css?v=7.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=6.7.0"></script>
-<script src="app.js?v=6.7.0"></script>
+<script src="config.js?v=7.0.0"></script>
+<script src="app.js?v=7.0.0"></script>
 </head>
 <body>
 <main class="container">
@@ -39,6 +39,7 @@
   <div class="filter-row">
     <input type="text" id="search" placeholder="제목·올린 사람·사건 검색">
     <select id="caseFilter" hidden><option value="">전체 사건</option></select>
+    <select id="teamFilter" hidden aria-label="공개 범위"></select>
   </div>
 
   <div class="doc-list" id="list"><div class="empty">불러오는 중…</div></div>
@@ -89,6 +90,9 @@
     if (q) rows = rows.filter(x => [x.title, x.uploader_name, x.case_name].some(v => (v || '').toLowerCase().includes(q)));
     const cf = document.getElementById('caseFilter').value;
     if (cf) rows = rows.filter(x => x.case_id === cf);
+    const tf = document.getElementById('teamFilter').value;
+    if (tf === 'public') rows = rows.filter(x => !x.team_id);
+    else if (tf) rows = rows.filter(x => x.team_id === tf);
 
     const list = document.getElementById('list');
     if (!rows.length) {
@@ -100,6 +104,7 @@
         <div class="row1">
           <span>${x.kind === 'form' ? '📝' : fileIcon(x.file_type, x.file_name)}</span>
           <span class="title">${esc(x.title)}</span>
+          ${App.teamBadge(x.team_id)}
           ${x.version > 1 || x.is_latest === false ? `<span class="badge none">v${x.version}${x.is_latest === false ? " (예전 버전)" : ""}</span>` : ''}
           ${(x.extra_files || []).length ? `<span class="badge none" title="파일 ${x.extra_files.length + 1}개">📎 ${x.extra_files.length + 1}</span>` : ''}
           ${x.current_approver_id === me.id ? '<span class="badge myturn">내 차례</span>' : ''}
@@ -127,6 +132,16 @@
   };
   document.getElementById('search').oninput = render;
   document.getElementById('caseFilter').onchange = render;
+  // 공개 범위 필터: 전체 / 🌐 공개 / 🔒 팀 (관리자는 모든 팀, 팀원은 내 팀)
+  App.loadTeams().then(teams => {
+    const opts = App.teamChoices(me);
+    if (!teams || !opts.length) return;
+    const tf = document.getElementById('teamFilter');
+    tf.innerHTML = '<option value="">전체 범위</option><option value="public">🌐 전체 공개만</option>' + opts.map(t => `<option value="${esc(t.id)}">🔒 ${esc(t.name)}</option>`).join('');
+    tf.hidden = false;
+    tf.onchange = render;
+    render();
+  });
   App.hasV2().then(async (ok) => {
     if (!ok) return;
     const cases = await App.loadCases(true).catch(() => []);

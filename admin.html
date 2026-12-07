@@ -12,10 +12,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=6.7.0">
+<link rel="stylesheet" href="style.css?v=7.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=6.7.0"></script>
-<script src="app.js?v=6.7.0"></script>
+<script src="config.js?v=7.0.0"></script>
+<script src="app.js?v=7.0.0"></script>
 </head>
 <body>
 <main class="container">
@@ -30,9 +30,17 @@
       <div><label for="iDept">부서 (선택)</label><input type="text" id="iDept" maxlength="40"></div>
       <div><label for="iRole">권한</label>
         <select id="iRole"><option value="member">일반</option><option value="admin">관리자</option></select></div>
+      <div class="teams-only" hidden><label for="iTeam">팀</label><select id="iTeam"></select></div>
     </div>
     <div class="btn-row"><button class="btn" type="submit">등록</button></div>
   </form>
+
+  <div class="card teams-only" hidden>
+    <h2>👥 팀</h2>
+    <p class="muted" style="margin:-4px 0 8px">팀으로 올린 문서·자료·사건·업무·공지·채팅방은 그 팀원과 관리자만 봅니다. 직원별 팀은 아래 직원 목록에서 바꿉니다.</p>
+    <div id="teamList"></div>
+    <div class="btn-row"><button class="btn ghost sm" type="button" id="teamAdd">＋ 팀 추가</button></div>
+  </div>
 
   <div class="card" id="statusCard" hidden>
     <h2>🟢 접속 현황 <span class="count" id="onlineCount"></span></h2>
@@ -50,7 +58,7 @@
     <h2>👥 가입한 직원 <span class="count" id="memberCount"></span></h2>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>이름</th><th>직함</th><th>부서</th><th>이메일</th><th>권한</th><th>사용</th><th></th></tr></thead>
+        <thead><tr><th>이름</th><th>직함</th><th>부서</th><th class="teams-only" hidden>팀</th><th>이메일</th><th>권한</th><th>사용</th><th></th></tr></thead>
         <tbody id="members"></tbody>
       </table>
     </div>
@@ -97,6 +105,24 @@
     return;
   }
 
+  // 팀 (015): 직원별 팀 · 초대할 때 팀 · 팀 추가
+  const teams = await App.loadTeams();
+  const teamOpts = (sel) => '<option value="">팀 없음 (관리자는 전부 봄)</option>' + (teams || []).map(t => `<option value="${esc(t.id)}"${sel === t.id ? ' selected' : ''}>${esc(t.name)}</option>`).join('');
+  if (teams) {
+    document.querySelectorAll('.teams-only').forEach(el => (el.hidden = false));
+    document.getElementById('iTeam').innerHTML = teamOpts('');
+    document.getElementById('teamList').innerHTML = teams.map(t => `<span class="badge none">${esc(t.name)} <small class="muted">${esc(t.id)}</small></span>`).join(' ');
+    document.getElementById('teamAdd').onclick = async () => {
+      const name = prompt('새 팀 이름 (예: 송무팀)');
+      if (!name) return;
+      const id = prompt('팀 영문 코드 (소문자·숫자, 예: litigation)');
+      if (!id) return;
+      const { error } = await sb.rpc('admin_upsert_team', { p_id: id.trim(), p_name: name.trim() });
+      if (error) return toast(errMsg(error), true);
+      toast('팀을 추가했습니다. 팀 채팅방도 함께 만들어졌습니다.'); setTimeout(() => location.reload(), 600);
+    };
+  }
+
   async function load() {
     const [p, a] = await Promise.all([
       sb.from('profiles').select('*').order('active', { ascending: false }).order('name'),
@@ -112,6 +138,7 @@
         <td><input type="text" name="name" value="${esc(x.name)}"></td>
         <td><input type="text" name="title" value="${esc(x.title || '')}" placeholder="예: 변호사" ${'title' in x ? '' : 'disabled title="010_v6.sql 실행 후 사용"'} style="width:90px"></td>
         <td><input type="text" name="dept" value="${esc(x.dept || '')}"></td>
+        ${teams ? `<td><select name="team">${teamOpts(x.team_id)}</select></td>` : ''}
         <td class="muted">${esc(x.email)}</td>
         <td><select name="role"><option value="member" ${x.role === 'member' ? 'selected' : ''}>일반</option><option value="admin" ${x.role === 'admin' ? 'selected' : ''}>관리자</option></select></td>
         <td><input type="checkbox" name="active" ${x.active ? 'checked' : ''} title="해제하면 로그인해도 아무것도 볼 수 없습니다 (퇴사자)"></td>
@@ -135,6 +162,7 @@
       name: document.getElementById('iName').value.trim(),
       dept: document.getElementById('iDept').value.trim() || null,
       role: document.getElementById('iRole').value,
+      ...(teams ? { team_id: document.getElementById('iTeam').value || null } : {}),
     };
     const { error } = await sb.from('allowed_emails').upsert(row);
     if (error) return toast(errMsg(error), true);
@@ -157,6 +185,10 @@
       // 직함(변호사 등): 알림 호칭 'OOO 변호사님'에 쓰인다
       if (!q('title').disabled) {
         const t = await sb.rpc('admin_set_title', { p_id: tr.dataset.id, p_title: q('title').value });
+        if (t.error) return toast(errMsg(t.error), true);
+      }
+      if (q('team')) {
+        const t = await sb.rpc('admin_set_team', { p_user: tr.dataset.id, p_team: q('team').value || null });
         if (t.error) return toast(errMsg(t.error), true);
       }
       toast('저장했습니다.');
