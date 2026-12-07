@@ -6,7 +6,7 @@
   const sb = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
 
   // 배포할 때마다 version.json 과 함께 올린다. 다르면 "새 버전" 안내를 띄운다.
-  const APP_VERSION = '7.0.0';
+  const APP_VERSION = '7.0.1';
 
   const STATUS_LABEL = { pending: '컨펌중', approved: '컨펌완료', rejected: '반려', none: '공유' };
 
@@ -873,16 +873,19 @@
       // 다른 문서라도 나를 @언급한 코멘트
       let mention = { data: [] };
       try {
-        if (me.name) mention = await sb.from('comments').select('id,doc_id,body,user_id,created_at,profiles(name),documents(title)')
+        if (me.name) mention = await sb.from('comments').select('id,doc_id,body,user_id,created_at,profiles!comments_user_id_fkey(name),documents(title)')
           .ilike('body', `%@${me.name}%`).neq('user_id', me.id).gt('created_at', since).limit(10);
       } catch (e) { console.warn('멘션 확인 실패', e); }
       const [cm, vw] = await Promise.all([
-        related.length ? sb.from('comments').select('id,doc_id,body,user_id,created_at,profiles(name),documents(title)')
+        related.length ? sb.from('comments').select('id,doc_id,body,user_id,created_at,profiles!comments_user_id_fkey(name),documents(title)')
           .in('doc_id', related).neq('user_id', me.id).gt('created_at', since).order('created_at') : { data: [] },
         myIds.length ? sb.from('document_views').select('doc_id,user_id,first_viewed_at,profiles(name),documents(title)')
           .in('doc_id', myIds).neq('user_id', me.id).gt('first_viewed_at', since) : { data: [] },
       ]);
-      if (cm.error || vw.error) return;
+      // 하나가 실패해도 나머지 알림(열람·컨펌 결과)은 계속 보낸다
+      if (cm.error) { console.warn('코멘트 확인 실패', cm.error.message); cm.data = []; }
+      if (vw.error) { console.warn('열람 확인 실패', vw.error.message); vw.data = []; }
+      if (mention.error) { console.warn('멘션 확인 실패', mention.error.message); mention.data = []; }
       const status = Object.fromEntries(mine.data.map(d => [d.id, d.status]));
       if (st) {
         const mentioned = new Set((mention.data || []).map(c => c.id));
