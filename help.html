@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=7.1.0">
+<link rel="stylesheet" href="style.css?v=7.2.0">
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner">
@@ -21,7 +21,16 @@
 </div></header>
 <main class="container" style="max-width:760px">
   <div class="page-title">설치 안내</div>
-  <p class="muted">쓰는 기기·브라우저를 고르세요. PC는 <b>확장프로그램</b>(작은 창 + 알림), 휴대폰은 <b>홈 화면 앱</b>으로 쓰면 편합니다.</p>
+  <p class="muted">쓰는 기기·브라우저를 고르세요. PC·휴대폰 모두 <b>앱으로 설치</b>가 가장 편합니다 — 버튼 한 번, 업데이트는 자동.</p>
+
+  <section class="card guide" id="pc-app">
+    <h2>💻 PC 앱으로 설치 (추천 · 크롬·웨일·엣지 모두)</h2>
+    <ol>
+      <li>인트라넷 화면 아래에 뜨는 <b>[설치]</b> 버튼을 누르세요. (안 보이면 주소창 오른쪽 <b>⊕ 설치 아이콘</b>)</li>
+      <li>끝. 작은 창으로 열리고, 작업표시줄 아이콘에 숫자가 뜨고, 알림이 옵니다.</li>
+    </ol>
+    <p class="tip">✔ 고칠 게 생기면 사이트가 바뀌면서 <b>자동으로 새 버전</b>이 됩니다. 따로 할 일이 없습니다. 인트라넷 링크를 누르면 이 앱 창으로 열립니다.</p>
+  </section>
 
   <div class="tabs" id="tabs">
     <button class="tab" data-tab="chrome">💻 크롬</button>
@@ -33,7 +42,7 @@
   </div>
 
   <section class="card guide" data-guide="chrome">
-    <h2>💻 크롬 — 확장프로그램 (메신저처럼 작은 창)</h2>
+    <h2>💻 크롬 — 확장프로그램 (선택 사항 · PC 앱이 있으면 안 해도 됨)</h2>
     <ol>
       <li><a class="btn sm" href="https://kingjin77-rgb.github.io/intranet/extension.zip">⬇️ 설치 파일 받기 (extension.zip)</a> → 받은 파일을 <b>오른쪽 클릭 → 압축 풀기</b><br>
         <span class="muted"><code>jl-intranet-extension</code> 폴더가 생깁니다. <b>지우지 말고</b> 문서 폴더 등에 그대로 두세요.</span></li>
@@ -44,24 +53,9 @@
       <li>작은 창이 뜨면 로그인 → 위쪽 <b>🔔 알림 켜기</b></li>
     </ol>
     <p class="tip">✔ 툴바 아이콘을 누르면 작은 창이 열리고, 크롬을 켤 때 자동으로 열립니다. 아이콘의 숫자는 <b>내 컨펌 대기</b> 개수입니다.</p>
-    <h3 style="margin-top:14px">🔄 새 버전으로 바꾸기 (인트라넷에 "확장프로그램을 새 버전으로" 띠가 뜨면)</h3>
-    <ol>
-      <li><code>chrome://extensions</code> → 제이엘 인트라넷 <b>[세부정보]</b> → 아래쪽 <b>소스</b>에 적힌 폴더 위치 확인</li>
-      <li>위 1번처럼 새 <b>extension.zip</b> 받기 → 압축 풀기 → <code>jl-intranet-extension</code> 폴더 안의 <b>파일 전부를 그 폴더에 덮어쓰기</b></li>
-      <li>제이엘 인트라넷의 <b>↻ 새로고침</b> → 버전 확인 → <b>[오류]</b>가 있으면 <b>모두 지우기</b></li>
-    </ol>
-    <p class="muted">헷갈리면 [삭제] 후 새로 푼 폴더로 다시 <b>압축해제된 확장 프로그램을 로드</b>해도 됩니다.</p>
+    <p class="muted">이미 깔려 있는 확장프로그램은 예전 버전이어도 그대로 쓰면 됩니다. 업데이트할 필요 없습니다.</p>
   </section>
 
-  <section class="card guide" id="default-browser">
-    <h2>🌐 링크가 크롬으로 열리게 (기본 브라우저 바꾸기)</h2>
-    <p class="muted">채팅·카톡·메일에서 누른 인트라넷 링크가 웨일·엣지로 열리면, 크롬 확장프로그램과 PC 알림이 따로 놀게 됩니다. 기본 브라우저를 크롬으로 바꾸세요.</p>
-    <ul>
-      <li><b>윈도우 PC</b>: 시작 → <b>설정</b> → <b>앱</b> → <b>기본 앱</b> → <b>Google Chrome</b> → 맨 위 <b>[기본값으로 설정]</b></li>
-      <li><b>안드로이드</b>: <b>설정</b> → <b>애플리케이션</b> → <b>기본 앱 선택</b> → <b>브라우저 앱</b> → <b>Chrome</b></li>
-      <li><b>아이폰</b>: <b>설정</b> → <b>Chrome</b> → <b>기본 브라우저 앱</b> → <b>Chrome</b></li>
-    </ul>
-  </section>
 
   <section class="card guide" data-guide="whale">
     <h2>🐳 네이버 웨일 — 사이드바 (가장 추천)</h2>

@@ -6,7 +6,7 @@
   const sb = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
 
   // 배포할 때마다 version.json 과 함께 올린다. 다르면 "새 버전" 안내를 띄운다.
-  const APP_VERSION = '7.1.0';
+  const APP_VERSION = '7.2.0';
 
   const STATUS_LABEL = { pending: '컨펌중', approved: '컨펌완료', rejected: '반려', none: '공유' };
 
@@ -414,10 +414,8 @@
   }
 
   // =====================================================================
-  // 안내 띠 (v7.1): ① 확장프로그램이 예전 버전 ② 크롬이 아닌 브라우저
+  // 안내 띠: 알림이 안 되는 앱 안 브라우저만
   // =====================================================================
-  const EXT_LATEST = '1.2.1';
-  const verLess = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
   const snoozed = (k) => { try { return +localStorage.getItem(k) > Date.now(); } catch { return false; } };
   const snooze = (k, days) => { try { localStorage.setItem(k, String(Date.now() + days * 864e5)); } catch {} };
   function tipBar(id, html, snoozeKey, days) {
@@ -440,53 +438,20 @@
     return null;   // 크롬·사파리(아이폰)·그 밖은 그대로
   }
   const onAndroid = () => /Android/i.test(navigator.userAgent);
-  function chromeHelpHtml() {
-    return `<h2>🌐 링크가 크롬으로 열리게 하기</h2>
-      <p class="muted">컴퓨터·휴대폰의 <b>기본 브라우저</b>를 크롬으로 바꾸면, 채팅·카톡·메일에서 누른 링크가 모두 크롬으로 열립니다.</p>
-      <ul class="how-steps">
-        <li><b>윈도우 PC</b>: 시작 → <b>설정</b> → <b>앱</b> → <b>기본 앱</b> → 목록에서 <b>Google Chrome</b> → 맨 위 <b>[기본값으로 설정]</b></li>
-        <li><b>안드로이드</b>: <b>설정</b> → <b>애플리케이션</b> → <b>기본 앱 선택</b> → <b>브라우저 앱</b> → <b>Chrome</b></li>
-        <li><b>아이폰</b>: <b>설정</b> → 아래로 내려 <b>Chrome</b> → <b>기본 브라우저 앱</b> → <b>Chrome</b></li>
-      </ul>
-      <p class="muted">지금 이 화면은 크롬 주소창에 <code>${esc(location.href.split('#')[0])}</code> 를 붙여 넣으면 크롬으로 열립니다.</p>`;
-  }
-  function extHelpHtml(cur) {
-    return `<h2>🧩 확장프로그램 새 버전(${EXT_LATEST})으로 바꾸기</h2>
-      <p class="muted">지금 깔린 버전: ${esc(cur || '1.2.0 이하')}. 크롬은 확장프로그램을 자동으로 바꾸지 않아서, 파일을 한 번 덮어써야 합니다.</p>
-      <ol class="how-steps">
-        <li>크롬 주소창에 <code>chrome://extensions</code> → <b>제이엘 인트라넷 [세부정보]</b> → 아래쪽 <b>소스</b>에 적힌 <b>폴더 위치</b>를 확인</li>
-        <li><a href="extension.zip" download><b>⬇️ 새 설치 파일 받기 (extension.zip)</b></a> → <b>오른쪽 클릭 → 압축 풀기</b> → 안에 있는 <code>jl-intranet-extension</code> 폴더를 열어 <b>파일 전부를 1번 폴더에 덮어쓰기</b></li>
-        <li><code>chrome://extensions</code>로 돌아가 제이엘 인트라넷의 <b>↻ 새로고침</b> → 버전이 <b>${EXT_LATEST}</b>인지 확인 → <b>[오류] → 모두 지우기</b></li>
-      </ol>
-      <p class="muted">어렵다면: 제이엘 인트라넷 <b>[삭제]</b> → 오른쪽 위 <b>개발자 모드</b> 켜기 → <b>[압축해제된 확장 프로그램을 로드합니다]</b> → 새로 푼 <code>jl-intranet-extension</code> 폴더 선택</p>`;
-  }
-  function helpModal(html) {
-    const w = document.createElement('div');
-    w.className = 'modal-back';
-    w.innerHTML = `<div class="card modal" style="max-width:560px">${html}<div class="btn-row"><button class="btn" type="button" data-close>확인</button></div></div>`;
-    w.addEventListener('click', (e) => { if (e.target === w || e.target.closest('[data-close]')) w.remove(); });
-    document.body.appendChild(w);
-  }
   function tipBars() {
-    // ① 확장프로그램이 예전 버전 (확장 창·크롬 탭 어디서든)
-    const ext = document.documentElement.dataset.intranetExt === '1';
-    const ver = document.documentElement.dataset.intranetExtVer || '';
-    if (ext && (!ver || verLess(ver, EXT_LATEST)) && !snoozed('tip_ext_' + EXT_LATEST)) {
-      const bar = tipBar('extTip', `🧩 확장프로그램을 새 버전(${EXT_LATEST})으로 바꿔 주세요 <button type="button" class="tip-btn">바꾸는 법</button>`, 'tip_ext_' + EXT_LATEST, 3);
-      if (bar) bar.querySelector('.tip-btn').onclick = () => helpModal(extHelpHtml(ver));
-    }
-    // ② 크롬이 아닌 브라우저 (홈 화면 앱은 제외)
+    // v7.2: 확장프로그램 업데이트·"크롬으로 바꾸세요" 잔소리는 없앰 (웨일·엣지도 알림·앱 설치가 그대로 됨)
+    // 알림이 실제로 안 되는 휴대폰 앱 안 브라우저(카톡·네이버 앱 등)에서만 안내
+    const ua = navigator.userAgent;
+    if (!/KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\//i.test(ua) || /Whale/i.test(ua)) return;
     const kind = browserKind();
     if (!kind || inApp() || snoozed('tip_chrome')) return;
     const url = location.href;
     const intent = onAndroid() ? `intent://${url.replace(/^https?:\/\//, '')}#Intent;scheme=https;package=com.android.chrome;end` : '';
-    const bar = tipBar('chromeTip', `🌐 지금 <b>${esc(kind)}</b>로 열려 있습니다. 크롬에서 열면 알림·확장프로그램이 제대로 동작합니다
-      ${intent ? `<a class="tip-btn" href="${esc(intent)}">크롬으로 열기</a>` : '<button type="button" class="tip-btn" data-copy>주소 복사</button>'}
-      <button type="button" class="tip-btn" data-how>기본 브라우저 바꾸는 법</button>`, 'tip_chrome', 7);
+    const bar = tipBar('chromeTip', `🌐 지금 <b>${esc(kind)}</b>에서는 알림이 오지 않습니다
+      ${intent ? `<a class="tip-btn" href="${esc(intent)}">크롬으로 열기</a>` : '<button type="button" class="tip-btn" data-copy>주소 복사</button>'}`, 'tip_chrome', 7);
     if (!bar) return;
     const cp = bar.querySelector('[data-copy]');
-    if (cp) cp.onclick = () => copyText(url.split('#')[0]).then(() => toast('주소를 복사했습니다. 크롬 주소창에 붙여 넣으세요.'));
-    bar.querySelector('[data-how]').onclick = () => helpModal(chromeHelpHtml());
+    if (cp) cp.onclick = () => copyText(url.split('#')[0]).then(() => toast('주소를 복사했습니다. 사파리·크롬 주소창에 붙여 넣으세요.'));
   }
 
   let _hasV64;
@@ -1287,12 +1252,19 @@
   const isAndroid = /Android/.test(ua);
   const isInApp = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i.test(ua);
 
+  // 설치한 앱이 이미 열려 있으면 그 창을 앞으로 가져와 누른 링크 주소로 이동
+  if ('launchQueue' in window) {
+    window.launchQueue.setConsumer((p) => { if (p && p.targetURL && p.targetURL !== location.href) location.href = p.targetURL; });
+  }
+
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }
 
+  // PC는 v7.2부터 새로 묻는다 (예전에 닫았어도 한 번 더)
+  const tipKey = () => (isAndroid || isIOS) ? 'intranet_install_tip2' : 'intranet_install_tip_pc';
   function tipDismissed() {
-    try { return localStorage.getItem('intranet_install_tip2') === 'off'; } catch { return false; }
+    try { return localStorage.getItem(tipKey()) === 'off'; } catch { return false; }
   }
 
   function showInstallTip(text, onInstall) {
@@ -1309,7 +1281,7 @@
         if (act === 'install') await onInstall();
         if (act === 'install' || act === 'close') {
           el.remove();
-          try { localStorage.setItem('intranet_install_tip2', 'off'); } catch {}
+          try { localStorage.setItem(tipKey(), 'off'); } catch {}
         }
       };
       document.body.appendChild(el);
@@ -1320,7 +1292,12 @@
   // 안드로이드·PC 크롬: 브라우저가 설치 가능하다고 알려주면 버튼 하나로 설치
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
-    showInstallTip('<b>인트라넷을 앱으로 설치</b>하면 홈 화면에서 바로 열 수 있어요.', async () => {
+    const pc = !isAndroid && !isIOS;
+    const ext = document.documentElement.dataset.intranetExt === '1';
+    const text = !pc ? '<b>인트라넷을 앱으로 설치</b>하면 홈 화면에서 바로 열 수 있어요.'
+      : ext ? '<b>💻 PC 앱으로 설치</b>하세요. 확장프로그램 대신 쓰는 앱이라 <b>업데이트가 자동</b>입니다.'
+      : '<b>💻 PC 앱으로 설치</b> — 버튼 한 번이면 작은 창·작업표시줄 숫자·알림, 업데이트는 자동입니다.';
+    showInstallTip(text, async () => {
       e.prompt();
       await e.userChoice.catch(() => {});
     });
