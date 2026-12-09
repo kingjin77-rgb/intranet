@@ -12,12 +12,13 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=7.3.0">
+<link rel="stylesheet" href="style.css?v=7.4.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=7.3.0"></script>
-<script src="app.js?v=7.3.0"></script>
-<script src="xmas.js?v=7.3.0"></script>
-<script src="video.js?v=7.3.0"></script>
+<script src="config.js?v=7.4.0"></script>
+<script src="app.js?v=7.4.0"></script>
+<script src="xmas.js?v=7.4.0"></script>
+<script src="video.js?v=7.4.0"></script>
+<script src="stickers.js?v=7.4.0"></script>
 </head>
 <body class="chat-page">
 <main class="chat-wrap" id="wrap">
@@ -49,10 +50,12 @@
       <div class="chat-input-row">
         <label class="xc-tool" id="attachBtn" title="파일·사진 (5개까지, Ctrl+V·끌어다 놓기)">📎<input type="file" id="fileInput" multiple hidden></label>
         <button type="button" class="xc-tool" id="emojiBtn" title="이모지">😊</button>
+        <button type="button" class="xc-tool stk-btn" id="stkBtn" title="뚱철이 이모티콘"><img src="stickers/ddung/heumut.webp" alt="이모티콘"></button>
         <textarea id="msgBody" rows="1" maxlength="4000" placeholder="메시지 입력" title="Enter 보내기 · Shift+Enter 줄바꿈"></textarea>
         <button class="xc-post" type="submit" id="sendBtn">보내기</button>
       </div>
       <div class="xc-emoji chat-emoji" id="emojiPanel" hidden></div>
+      <div class="stk-panel" id="stkPanel" hidden></div>
     </form>
   </section>
 </main>
@@ -139,7 +142,11 @@
     if (d.toDateString() === y.toDateString()) return '어제';
     return `${d.getMonth() + 1}/${d.getDate()}`;
   }
-  const preview = (m) => !m ? '' : m.deleted_at ? '삭제된 메시지' : (m.body || '').trim().split('\n')[0].slice(0, 40) || '📎 첨부';
+  const preview = (m) => { if (!m) return ''; if (m.deleted_at) return '삭제된 메시지'; const st = window.Stickers && Stickers.find(m.body); return st ? `🐷 이모티콘(${st.name})` : (m.body || '').trim().split('\n')[0].slice(0, 40) || '📎 첨부'; };
+  // 이모티콘은 처음 보일 때만 움직인다 (새 메시지가 와서 다시 그려도 예전 것은 가만히,
+  //  움직이는 도중에 다시 그려지면 끊기지 않게 이어서)
+  const stkSeen = new Map();   // 메시지 id → 처음 그린 시각
+  const STK_PLAY_MS = 3200;
   function fmtBody(t) {
     return esc(t)
       .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>')
@@ -286,7 +293,12 @@
       const mine = m.user_id === me.id;
       const n = unreadCount(m);
       const files = Array.isArray(m.attachments) ? m.attachments : [];
+      const st = !m.deleted_at && !files.length && window.Stickers ? Stickers.find(m.body) : null;
+      if (st && !stkSeen.has(m.id)) stkSeen.set(m.id, Date.now() - d < 10 * 60 * 1000 ? Date.now() : 0);
+      const stAge = st ? Date.now() - stkSeen.get(m.id) : 0;
+      const stPlay = st && stAge < STK_PLAY_MS;
       const content = m.deleted_at ? '<span class="chat-deleted">삭제된 메시지입니다</span>'
+        : st ? Stickers.html(st, stPlay).replace('<span ', `<span style="--d:-${stPlay ? stAge : 0}ms" `)
         : `${m.body ? `<div class="chat-text">${fmtBody(m.body)}</div>` : ''}
            ${files.filter(isImage).map(f => `<button type="button" class="chat-img" data-act="img" data-path="${esc(f.path)}" data-name="${esc(f.name)}"><img alt="${esc(f.name)}" data-src="${esc(f.path)}"></button>`).join('')}
            ${files.filter(f => App.isVideo(f)).map(f => `<video class="chat-video" controls playsinline preload="metadata" data-vsrc="${esc(f.path)}" title="${esc(f.name)}"></video>`).join('')}
@@ -296,7 +308,7 @@
         <div class="msg-col">
           ${!mine && !sameAsPrev && current.kind !== 'dm' ? `<div class="msg-name">${esc(nameOf(m.user_id))}</div>` : ''}
           <div class="msg-line">
-            <div class="bubble${m.deleted_at ? ' del' : ''}" ${mine && !m.deleted_at ? 'data-act="menu"' : ''}>${content}</div>
+            <div class="bubble${m.deleted_at ? ' del' : ''}${st ? ' stk-bubble' : ''}" ${mine && !m.deleted_at ? 'data-act="menu"' : ''}>${content}</div>
             <div class="msg-meta" ${mine && !m.deleted_at ? 'data-act="menu" title="눌러서 삭제"' : ''}>${n && !m.deleted_at ? `<span class="msg-unread">${n}</span>` : ''}${lastOfRun ? `<span>${fmtTime(m.created_at)}</span>` : ''}</div>
           </div>
           ${mine && !m.deleted_at ? '<button type="button" class="msg-del" data-act="del" hidden>삭제</button>' : ''}
@@ -327,7 +339,10 @@
     document.body.appendChild(el);
   }
 
+  document.getElementById('msgs').addEventListener('mouseover', (e) => { const k = e.target.closest('.stk'); if (k && !k.classList.contains('play')) Stickers.replay(k); });
   document.getElementById('msgs').onclick = async (e) => {
+    const stkEl = e.target.closest('.stk');
+    if (stkEl) Stickers.replay(stkEl);
     const b = e.target.closest('[data-act], #moreBtn');
     if (!b) return;
     if (b.id === 'moreBtn') return loadMessages(true);
@@ -432,19 +447,43 @@
   };
   document.addEventListener('click', (e) => { if (!e.target.closest('#emojiPanel, #emojiBtn')) emoji.hidden = true; });
 
+  // 🐷 뚱철이 이모티콘: 누르면 바로 보낸다 (쓰던 글이 있으면 글 먼저)
+  const stkPanel = document.getElementById('stkPanel');
+  function paintStk() {
+    const r = Stickers.recent();
+    const cell = (x) => `<button type="button" data-stk="${x.name}" title="${x.name}">${Stickers.html(x, false)}<small>${x.name}</small></button>`;
+    stkPanel.innerHTML = `<div class="stk-head"><img src="${Stickers.LOGO}" alt="야망돼지 뚱철이"><span class="muted">누르면 바로 보내집니다</span></div>`
+      + (r.length ? `<div class="stk-sec">최근</div><div class="stk-grid">${r.map(cell).join('')}</div><div class="stk-sec">전체</div>` : '')
+      + `<div class="stk-grid">${Stickers.LIST.map(cell).join('')}</div>`;
+  }
+  document.getElementById('stkBtn').onclick = () => { emoji.hidden = true; if (stkPanel.hidden) paintStk(); stkPanel.hidden = !stkPanel.hidden; };
+  stkPanel.addEventListener('mouseover', (e) => { const k = e.target.closest('button[data-stk]'); if (k) { const el = k.querySelector('.stk'); if (!el.classList.contains('play')) Stickers.replay(el); } });
+  stkPanel.onclick = async (e) => {
+    const b = e.target.closest('button[data-stk]');
+    if (!b || !current) return;
+    const st = Stickers.LIST.find(x => x.name === b.dataset.stk);
+    stkPanel.hidden = true;
+    if (ta.value.trim() || pending.length) { await submit(); if (ta.value.trim() || pending.length) return; }
+    Stickers.remember(st);
+    await submit(Stickers.token(st));
+  };
+  document.addEventListener('click', (e) => { if (!e.target.closest('#stkPanel, #stkBtn')) stkPanel.hidden = true; });
+
   let sending = false;
-  form.onsubmit = async (e) => {
-    e.preventDefault();
+  form.onsubmit = (e) => { e.preventDefault(); submit(); };
+  // stickerBody 가 있으면 입력칸·첨부는 건드리지 않고 그 이모티콘만 보낸다
+  async function submit(stickerBody) {
     if (sending || !current) return;
-    const body = ta.value.trim();
-    if (!body && !pending.length) return;
+    const body = stickerBody || ta.value.trim();
+    const files = stickerBody ? [] : pending;
+    if (!body && !files.length) return;
     sending = true;
     const btn = document.getElementById('sendBtn');
     btn.disabled = true;
     const uploaded = [];
     try {
-      for (const f of pending) {
-        btn.textContent = `${uploaded.length + 1}/${pending.length}`;
+      for (const f of files) {
+        btn.textContent = `${uploaded.length + 1}/${files.length}`;
         const ext = ((f.name.match(/\.([A-Za-z0-9]{1,8})$/) || [, 'bin'])[1]).toLowerCase();
         const rand = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2);
         const path = `${me.id}/m/${rand}.${ext}`;
@@ -457,8 +496,7 @@
       const { error } = await sb.from('chat_messages').insert(row);
       if (error) throw error;
       App.sendMail(btn, { small: true });
-      ta.value = ''; grow();
-      pending = []; renderPending();
+      if (!stickerBody) { ta.value = ''; grow(); pending = []; renderPending(); }
       await loadMessages();
       loadRooms();
     } catch (err) {
@@ -467,7 +505,8 @@
     } finally {
       sending = false; btn.disabled = false; btn.textContent = '보내기';
     }
-  };
+  }
+
 
   // ----- 새 대화 · 방 정보 -----
   const modal = document.getElementById('modal');
