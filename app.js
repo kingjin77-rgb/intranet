@@ -6,7 +6,7 @@
   const sb = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
 
   // 배포할 때마다 version.json 과 함께 올린다. 다르면 "새 버전" 안내를 띄운다.
-  const APP_VERSION = '7.3.0';
+  const APP_VERSION = '7.4.0';
 
   const STATUS_LABEL = { pending: '컨펌중', approved: '컨펌완료', rejected: '반려', none: '공유' };
 
@@ -994,7 +994,7 @@
         const room = m.chat_rooms || {};
         const who = (m.profiles && m.profiles.name) || '';
         notify(`💬 ${who}${room.kind && room.kind !== 'dm' ? ` (${room.name || ''})` : ''}`,
-          (m.body || '').slice(0, 80) || '📎 첨부', m.room_id, `chat.html#${m.room_id}`);
+          (/^\[뚱철이:([^\]]{1,10})\]$/.test((m.body || '').trim()) ? `🐷 이모티콘(${RegExp.$1})` : (m.body || '').slice(0, 80)) || '📎 첨부', m.room_id, `chat.html#${m.room_id}`);
       });
       const next = [since, ...(data || []).map(m => m.created_at)].reduce((a, b) => (new Date(b) > new Date(a) ? b : a));
       try { localStorage.setItem(WATCH_CHAT, JSON.stringify({ user: me.id, since: next })); } catch {}
