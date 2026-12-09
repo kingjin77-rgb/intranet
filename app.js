@@ -6,7 +6,7 @@
   const sb = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
 
   // 배포할 때마다 version.json 과 함께 올린다. 다르면 "새 버전" 안내를 띄운다.
-  const APP_VERSION = '7.2.0';
+  const APP_VERSION = '7.3.0';
 
   const STATUS_LABEL = { pending: '컨펌중', approved: '컨펌완료', rejected: '반려', none: '공유' };
 
@@ -811,27 +811,52 @@
     try { localStorage.setItem('intranet_ev_notified', JSON.stringify(done)); } catch {}
   }
 
-  // 새 버전이 배포되면 위쪽에 안내 띠를 띄운다 (옛 화면을 계속 쓰는 걸 막기 위해)
+  // 새 버전이 배포되면 저절로 바꾼다 (v7.3)
+  //   쓰던 글이 없으면 바로 새로고침, 입력 중이면 기다렸다가 화면을 떠날 때(다른 창으로 갈 때) 적용
+  //   바뀐 뒤엔 "새 버전으로 업데이트됐습니다" 한 줄만 보여 준다
+  let pendingVersion = null;
+  function busyTyping() {
+    const a = document.activeElement;
+    if (a && (a.isContentEditable || (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'button' && a.type !== 'checkbox'))) return true;
+    if (document.querySelector('.modal-back, dialog[open]')) return true;
+    return [...document.querySelectorAll('textarea, input[type=text], input:not([type])')].some(el => el.value && el.value !== el.defaultValue && !el.closest('[data-search]') && el.type !== 'search');
+  }
+  async function applyUpdate(version) {
+    try { sessionStorage.setItem('intranet_updated_to', version); } catch {}
+    try {
+      if (window.caches) await Promise.all((await caches.keys()).map(k => caches.delete(k)));
+      const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+      if (reg) await reg.update();
+    } catch {}
+    location.reload();
+  }
   async function checkVersion() {
     try {
       const res = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
       if (!res.ok) return;
       const { version } = await res.json();
-      if (!version || version === APP_VERSION || document.getElementById('updateBar')) return;
+      if (!version || version === APP_VERSION) return;
+      // 같은 새 버전으로 이미 한 번 새로고침했는데도 그대로면(캐시 문제) 무한 반복하지 않고 버튼만
+      let tried = null; try { tried = sessionStorage.getItem('intranet_updated_to'); } catch {}
+      if (tried !== version && (document.hidden || !busyTyping())) return applyUpdate(version);
+      pendingVersion = version;
+      if (document.getElementById('updateBar')) return;
       const bar = document.createElement('div');
       bar.id = 'updateBar';
-      bar.innerHTML = `새 버전(${esc(version)})이 나왔습니다. <button type="button">지금 업데이트</button>`;
-      bar.querySelector('button').onclick = async () => {
-        try {
-          if (window.caches) await Promise.all((await caches.keys()).map(k => caches.delete(k)));
-          const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
-          if (reg) await reg.update();
-        } catch {}
-        location.reload();
-      };
+      bar.innerHTML = `새 버전(${esc(version)})이 나왔습니다. 쓰던 내용을 마치면 저절로 바뀝니다. <button type="button">지금 업데이트</button>`;
+      bar.querySelector('button').onclick = () => applyUpdate(version);
       document.body.prepend(bar);
     } catch {}
   }
+  document.addEventListener('visibilitychange', () => { if (document.hidden && pendingVersion && !busyTyping()) applyUpdate(pendingVersion); });
+  try {
+    const done = sessionStorage.getItem('intranet_updated_to');
+    if (done === APP_VERSION) {
+      sessionStorage.removeItem('intranet_updated_to');
+      const show = () => toast(`✨ 새 버전(${APP_VERSION})으로 자동 업데이트됐습니다`);
+      document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', () => setTimeout(show, 800)) : setTimeout(show, 800);
+    }
+  } catch {}
 
   // 앱 아이콘·확장 아이콘 숫자 = 내 컨펌 대기 + 안 읽은 채팅
   const badgeState = { confirm: 0, chat: 0 };

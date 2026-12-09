@@ -1,6 +1,7 @@
 // =====================================================================
-// 🎄 12월 크리스마스 스킨 (v7.1): 12월 1~31일에만 자동으로 켜지고 1월이 되면 사라진다
-//   눈 내리기 · 로고 산타 모자 · 전구 장식줄 · 24~25일엔 산타 썰매가 한 번 지나감
+// 🎄 12월 크리스마스 스킨 (v7.1, v7.3 강화): 12월 1~31일에만 자동으로 켜지고 1월이 되면 사라진다
+//   눈(큰 결정 포함) · 로고 산타 모자 · 전구 장식줄 · 초록 사이드바 · 홈 배너(트리·D-day)
+//   아래 눈 언덕(눈사람·트리·루돌프·선물·산타) · 루돌프 썰매가 2분마다(24~25일엔 45초마다) 지나감
 //   내 정보에서 끌 수 있다 (이 기기에만 저장). 문서 미리보기·발표 화면엔 눈을 내리지 않는다
 // =====================================================================
 (() => {
@@ -10,6 +11,8 @@
   const season = today.getMonth() === 11;
   const page = location.pathname.split('/').pop() || 'index.html';
   const workPage = ['doc.html', 'present.html', 'login.html'].includes(page);
+  // 아래 눈 언덕은 입력창이 아래에 붙는 채팅·올리기 화면에선 뺀다
+  const DRIFT_PAGES = ['home.html', 'index.html', 'tasks.html', 'calendar.html', 'notices.html', 'library.html', 'cases.html', 'case.html', 'consults.html', 'search.html', 'help.html', 'admin.html'];
   const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const X = window.Xmas = {
@@ -21,7 +24,7 @@
     },
   };
 
-  let canvas, raf, lights, sleighTimer;
+  let canvas, raf, lights, sleighTimer, drift, heroEl;
   function start() {
     if (!X.on) return;
     document.documentElement.classList.add('xmas');
@@ -31,17 +34,23 @@
       lights.setAttribute('aria-hidden', 'true');
       document.body.appendChild(lights);
     }
-    if (!workPage && !reduce && !canvas) snow();
-    const d = today.getDate();
-    if (!workPage && !reduce && (d === 24 || d === 25) && !sessionStorage.getItem('xmas_sleigh')) {
-      sleighTimer = setTimeout(sleigh, 2500);
+    if (!workPage && !canvas) snow();
+    if (page === 'home.html') hero();
+    if (!drift && DRIFT_PAGES.includes(page)) { drift = document.createElement('div'); drift.className = 'xmas-drift'; drift.innerHTML = '<span class="d1">⛄</span><span class="d2">🎄</span><span class="d3 rudolph">🦌<i></i></span><span class="d4">🎁</span><span class="d5">🎅</span><span class="d6">🎄</span>'; drift.setAttribute('aria-hidden', 'true'); document.body.appendChild(drift); document.body.classList.add('has-drift'); }
+    // 산타 썰매(루돌프가 끄는)가 가끔 화면 위를 지나간다. 24~25일엔 더 자주
+    if (!workPage && !sleighTimer) {
+      const d = today.getDate();
+      const gap = (d === 24 || d === 25) ? 45e3 : 120e3;
+      sleighTimer = setTimeout(function fly() { if (!document.hidden) sleigh(); sleighTimer = setTimeout(fly, gap); }, 3000);
     }
   }
   function stop() {
     document.documentElement.classList.remove('xmas');
     if (lights) { lights.remove(); lights = null; }
     if (canvas) { cancelAnimationFrame(raf); canvas.remove(); canvas = null; }
-    clearTimeout(sleighTimer);
+    if (drift) { drift.remove(); drift = null; document.body.classList.remove('has-drift'); }
+    if (heroEl) { heroEl.remove(); heroEl = null; }
+    clearTimeout(sleighTimer); sleighTimer = null;
   }
 
   // 눈: 가벼운 canvas 하나, 클릭은 그대로 아래로 통과
@@ -52,7 +61,8 @@
     document.body.appendChild(canvas);
     const g = canvas.getContext('2d');
     const small = innerWidth < 700;
-    const N = small ? 32 : 70;
+    const N = small ? 70 : 160;
+    const speed = reduce ? 0.45 : 1;   // '애니메이션 줄이기'가 켜진 PC도 눈은 보이게, 대신 천천히
     let W, H, flakes;
     const fit = () => {
       const r = Math.min(devicePixelRatio || 1, 2);
@@ -63,7 +73,13 @@
     };
     fit();
     addEventListener('resize', fit);
-    const make = (top) => ({ x: Math.random() * W, y: top ? -10 : Math.random() * H, r: 1.4 + Math.random() * 2.8, v: 0.35 + Math.random() * 0.9, s: Math.random() * Math.PI * 2, a: 0.5 + Math.random() * 0.5 });
+    // 동그란 눈송이 + 큰 ❄ 결정 섞어서. 흰 바탕 위에서도 보이게 하늘색 테두리
+    const make = (top) => {
+      const star = Math.random() < 0.22;
+      return { x: Math.random() * W, y: top ? -20 : Math.random() * H, star,
+        r: star ? 9 + Math.random() * 10 : 2.2 + Math.random() * 3.6,
+        v: (0.5 + Math.random() * 1.2) * speed, s: Math.random() * Math.PI * 2, rot: Math.random() * 6, a: 0.75 + Math.random() * 0.25 };
+    };
     flakes = Array.from({ length: N }, () => make(false));
     let last = 0;
     const tick = (t) => {
@@ -72,25 +88,57 @@
       last = t;
       g.clearRect(0, 0, W, H);
       for (const f of flakes) {
-        f.y += f.v; f.s += 0.02; f.x += Math.sin(f.s) * 0.4;
-        if (f.y > H + 5) Object.assign(f, make(true));
-        g.beginPath(); g.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-        // 흰 바탕에서도 보이게 하늘빛 테두리
-        g.fillStyle = `rgba(255,255,255,${f.a})`;
-        g.shadowColor = 'rgba(70,110,170,.75)'; g.shadowBlur = 4;
-        g.fill();
+        f.y += f.v; f.s += 0.02; f.x += Math.sin(f.s) * 0.5 * speed; f.rot += 0.01 * speed;
+        if (f.y > H + 20) Object.assign(f, make(true));
+        g.globalAlpha = f.a;
+        if (f.star) {
+          g.save(); g.translate(f.x, f.y); g.rotate(f.rot);
+          g.strokeStyle = '#ffffff'; g.lineWidth = 2.2; g.lineCap = 'round';
+          g.shadowColor = 'rgba(40,90,160,.9)'; g.shadowBlur = 3;
+          for (let i = 0; i < 6; i++) {
+            g.rotate(Math.PI / 3);
+            g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -f.r);
+            g.moveTo(0, -f.r * 0.55); g.lineTo(-f.r * 0.28, -f.r * 0.8);
+            g.moveTo(0, -f.r * 0.55); g.lineTo(f.r * 0.28, -f.r * 0.8);
+            g.stroke();
+          }
+          g.restore();
+        } else {
+          g.beginPath(); g.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          g.fillStyle = '#ffffff';
+          g.shadowColor = 'rgba(40,90,160,.85)'; g.shadowBlur = 4;
+          g.fill();
+          g.lineWidth = 0.8; g.strokeStyle = 'rgba(90,140,200,.55)'; g.stroke();
+        }
       }
+      g.globalAlpha = 1;
     };
     raf = requestAnimationFrame(tick);
   }
 
+  // 홈 맨 위 크리스마스 배너: 밤하늘 + 반짝이는 트리 + D-day
+  function hero() {
+    if (heroEl) return;
+    const main = document.querySelector('main.container');
+    if (!main) return;
+    const d = today.getDate();
+    const left = 25 - d;
+    heroEl = document.createElement('section');
+    heroEl.className = 'xmas-hero';
+    heroEl.innerHTML = `<div class="xh-sky" aria-hidden="true"></div>
+      <div class="xh-tree" aria-hidden="true"><span class="xh-star">⭐</span><span class="xh-t">🎄</span><span class="xh-gifts">🎁🎁</span></div>
+      <div class="xh-text"><b>${left > 0 ? `크리스마스까지 D-${left}` : left === 0 ? '🎅 메리 크리스마스!' : '🎉 즐거운 연말 보내세요'}</b>
+        <span>올 한 해도 정말 수고 많으셨습니다 ☃️ 법무법인 제이엘</span></div>
+      <div class="xh-santa" aria-hidden="true">🎅</div>`;
+    main.prepend(heroEl);
+  }
+
   // 24~25일: 산타 썰매가 화면 위를 한 번 지나간다
   function sleigh() {
-    try { sessionStorage.setItem('xmas_sleigh', '1'); } catch {}
     const el = document.createElement('div');
     el.className = 'xmas-sleigh';
     el.setAttribute('aria-hidden', 'true');
-    el.textContent = '🦌🦌🛷🎅';
+    el.innerHTML = '<span class="rudolph">🦌<i></i></span>🦌🦌<span class="rope"></span>🛷🎅<span class="xs-gift">🎁</span>';
     document.body.appendChild(el);
     el.addEventListener('animationend', () => el.remove());
   }
