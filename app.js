@@ -6,7 +6,7 @@
   const sb = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
 
   // 배포할 때마다 version.json 과 함께 올린다. 다르면 "새 버전" 안내를 띄운다.
-  const APP_VERSION = '7.0.1';
+  const APP_VERSION = '7.1.0';
 
   const STATUS_LABEL = { pending: '컨펌중', approved: '컨펌완료', rejected: '반려', none: '공유' };
 
@@ -413,6 +413,82 @@
     return { get: () => cur, set: (v) => { cur = v || null; paint(); } };
   }
 
+  // =====================================================================
+  // 안내 띠 (v7.1): ① 확장프로그램이 예전 버전 ② 크롬이 아닌 브라우저
+  // =====================================================================
+  const EXT_LATEST = '1.2.1';
+  const verLess = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
+  const snoozed = (k) => { try { return +localStorage.getItem(k) > Date.now(); } catch { return false; } };
+  const snooze = (k, days) => { try { localStorage.setItem(k, String(Date.now() + days * 864e5)); } catch {} };
+  function tipBar(id, html, snoozeKey, days) {
+    if (document.getElementById(id)) return null;
+    const bar = document.createElement('div');
+    bar.id = id; bar.className = 'tip-bar';
+    bar.innerHTML = `<span class="tip-text">${html}</span><button type="button" class="tip-x" aria-label="닫기">✕</button>`;
+    bar.querySelector('.tip-x').onclick = () => { bar.remove(); if (snoozeKey) snooze(snoozeKey, days); };
+    document.body.prepend(bar);
+    return bar;
+  }
+  function browserKind() {
+    const ua = navigator.userAgent;
+    if (/KAKAOTALK/i.test(ua)) return '카카오톡 안 브라우저';
+    if (/NAVER\(inapp|NAVER/i.test(ua) && !/Whale/i.test(ua)) return '네이버 앱 안 브라우저';
+    if (/Whale/i.test(ua)) return '네이버 웨일';
+    if (/Edg\//i.test(ua)) return '엣지';
+    if (/SamsungBrowser/i.test(ua)) return '삼성 인터넷';
+    if (/Instagram|FBAN|FBAV|Line\//i.test(ua)) return '앱 안 브라우저';
+    return null;   // 크롬·사파리(아이폰)·그 밖은 그대로
+  }
+  const onAndroid = () => /Android/i.test(navigator.userAgent);
+  function chromeHelpHtml() {
+    return `<h2>🌐 링크가 크롬으로 열리게 하기</h2>
+      <p class="muted">컴퓨터·휴대폰의 <b>기본 브라우저</b>를 크롬으로 바꾸면, 채팅·카톡·메일에서 누른 링크가 모두 크롬으로 열립니다.</p>
+      <ul class="how-steps">
+        <li><b>윈도우 PC</b>: 시작 → <b>설정</b> → <b>앱</b> → <b>기본 앱</b> → 목록에서 <b>Google Chrome</b> → 맨 위 <b>[기본값으로 설정]</b></li>
+        <li><b>안드로이드</b>: <b>설정</b> → <b>애플리케이션</b> → <b>기본 앱 선택</b> → <b>브라우저 앱</b> → <b>Chrome</b></li>
+        <li><b>아이폰</b>: <b>설정</b> → 아래로 내려 <b>Chrome</b> → <b>기본 브라우저 앱</b> → <b>Chrome</b></li>
+      </ul>
+      <p class="muted">지금 이 화면은 크롬 주소창에 <code>${esc(location.href.split('#')[0])}</code> 를 붙여 넣으면 크롬으로 열립니다.</p>`;
+  }
+  function extHelpHtml(cur) {
+    return `<h2>🧩 확장프로그램 새 버전(${EXT_LATEST})으로 바꾸기</h2>
+      <p class="muted">지금 깔린 버전: ${esc(cur || '1.2.0 이하')}. 크롬은 확장프로그램을 자동으로 바꾸지 않아서, 파일을 한 번 덮어써야 합니다.</p>
+      <ol class="how-steps">
+        <li>크롬 주소창에 <code>chrome://extensions</code> → <b>제이엘 인트라넷 [세부정보]</b> → 아래쪽 <b>소스</b>에 적힌 <b>폴더 위치</b>를 확인</li>
+        <li><a href="extension.zip" download><b>⬇️ 새 설치 파일 받기 (extension.zip)</b></a> → <b>오른쪽 클릭 → 압축 풀기</b> → 안에 있는 <code>jl-intranet-extension</code> 폴더를 열어 <b>파일 전부를 1번 폴더에 덮어쓰기</b></li>
+        <li><code>chrome://extensions</code>로 돌아가 제이엘 인트라넷의 <b>↻ 새로고침</b> → 버전이 <b>${EXT_LATEST}</b>인지 확인 → <b>[오류] → 모두 지우기</b></li>
+      </ol>
+      <p class="muted">어렵다면: 제이엘 인트라넷 <b>[삭제]</b> → 오른쪽 위 <b>개발자 모드</b> 켜기 → <b>[압축해제된 확장 프로그램을 로드합니다]</b> → 새로 푼 <code>jl-intranet-extension</code> 폴더 선택</p>`;
+  }
+  function helpModal(html) {
+    const w = document.createElement('div');
+    w.className = 'modal-back';
+    w.innerHTML = `<div class="card modal" style="max-width:560px">${html}<div class="btn-row"><button class="btn" type="button" data-close>확인</button></div></div>`;
+    w.addEventListener('click', (e) => { if (e.target === w || e.target.closest('[data-close]')) w.remove(); });
+    document.body.appendChild(w);
+  }
+  function tipBars() {
+    // ① 확장프로그램이 예전 버전 (확장 창·크롬 탭 어디서든)
+    const ext = document.documentElement.dataset.intranetExt === '1';
+    const ver = document.documentElement.dataset.intranetExtVer || '';
+    if (ext && (!ver || verLess(ver, EXT_LATEST)) && !snoozed('tip_ext_' + EXT_LATEST)) {
+      const bar = tipBar('extTip', `🧩 확장프로그램을 새 버전(${EXT_LATEST})으로 바꿔 주세요 <button type="button" class="tip-btn">바꾸는 법</button>`, 'tip_ext_' + EXT_LATEST, 3);
+      if (bar) bar.querySelector('.tip-btn').onclick = () => helpModal(extHelpHtml(ver));
+    }
+    // ② 크롬이 아닌 브라우저 (홈 화면 앱은 제외)
+    const kind = browserKind();
+    if (!kind || inApp() || snoozed('tip_chrome')) return;
+    const url = location.href;
+    const intent = onAndroid() ? `intent://${url.replace(/^https?:\/\//, '')}#Intent;scheme=https;package=com.android.chrome;end` : '';
+    const bar = tipBar('chromeTip', `🌐 지금 <b>${esc(kind)}</b>로 열려 있습니다. 크롬에서 열면 알림·확장프로그램이 제대로 동작합니다
+      ${intent ? `<a class="tip-btn" href="${esc(intent)}">크롬으로 열기</a>` : '<button type="button" class="tip-btn" data-copy>주소 복사</button>'}
+      <button type="button" class="tip-btn" data-how>기본 브라우저 바꾸는 법</button>`, 'tip_chrome', 7);
+    if (!bar) return;
+    const cp = bar.querySelector('[data-copy]');
+    if (cp) cp.onclick = () => copyText(url.split('#')[0]).then(() => toast('주소를 복사했습니다. 크롬 주소창에 붙여 넣으세요.'));
+    bar.querySelector('[data-how]').onclick = () => helpModal(chromeHelpHtml());
+  }
+
   let _hasV64;
   function hasV64() {
     if (_hasV64 === undefined) _hasV64 = sb.from('notifications').select('id').limit(1).then(({ data, error }) => !error && Array.isArray(data));
@@ -594,6 +670,8 @@
         <div class="seg" id="fsSeg">${[['1', '보통'], ['2', '크게'], ['3', '아주 크게']].map(([k, v]) => `<button type="button" data-fs="${k}"${(document.documentElement.dataset.fs || '2') === k ? ' class="on"' : ''}>${v}</button>`).join('')}</div>
         <h3>화면</h3>
         <div class="seg" id="themeSeg">${[['light', '밝게'], ['dark', '어둡게']].map(([k, v]) => `<button type="button" data-theme="${k}"${theme === k ? ' class="on"' : ''}>${v}</button>`).join('')}</div>
+        ${window.Xmas && Xmas.season ? `<h3>🎄 크리스마스 장식</h3>
+        <div class="seg" id="xmasSeg"><button type="button" data-x="1"${Xmas.on ? ' class="on"' : ''}>켜기 ☃️</button><button type="button" data-x="0"${Xmas.on ? '' : ' class="on"'}>끄기</button></div>` : ''}
         <h3>🔐 채팅 2단계 인증</h3>
         <div class="otp-row" id="otpRow"><span class="muted">확인 중…</span></div>
         <div class="btn-row">
@@ -606,6 +684,12 @@
     wrap.addEventListener('click', (e) => { if (e.target === wrap || e.target.closest('[data-close]')) close(); });
     wrap.querySelector('#pwOpen').onclick = () => { close(); openPasswordDialog(); };
     paintOtpRow(wrap.querySelector('#otpRow'));
+    const xs = wrap.querySelector('#xmasSeg');
+    if (xs) xs.onclick = (e) => {
+      const b = e.target.closest('[data-x]'); if (!b) return;
+      Xmas.set(b.dataset.x === '1');
+      xs.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    };
     wrap.querySelector('#fsSeg').onclick = (e) => {
       const b = e.target.closest('[data-fs]'); if (!b) return;
       if (b.dataset.fs === '2') delete document.documentElement.dataset.fs; else document.documentElement.dataset.fs = b.dataset.fs;
@@ -969,6 +1053,7 @@
     renderHeader(profile);
     startWatch(profile);
     watchInbox(profile);
+    setTimeout(() => { try { tipBars(); } catch (e) { console.warn(e); } }, 600);
     setTimeout(() => maybeAskAlerts(profile).catch(() => {}), 1200);
     // 알림을 이미 허용한 기기는 조용히 푸시 구독을 맞춰 둔다
     if ('Notification' in window && Notification.permission === 'granted') subscribePush(profile).catch(() => {});
@@ -1256,5 +1341,5 @@
     (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
   }
 
-  window.App = { loadTeams, teamName, teamBadge, teamChoices, visPicker, me: () => myProfile, unlockChat, isHtml, loadHtmlText, htmlFrame, openInbox: () => myProfile && openInbox(myProfile), alertState, hasV64, openProfile: () => myProfile && openProfileDialog(myProfile), honor, avatar, avColor, people, remember, signAvatars, sendMail, setTheme, hasV6, V6_NOTICE_TEXT, saveFile, dueBadge, hasV5, V5_NOTICE, logActivity, attachMention, hasV4, V4_NOTICE, refreshChatBadge: () => refreshChat(), snapshotFile, uploadFile, sb, cfg, configured, esc, fmtDate, fmtSize, statusBadge, toast, errMsg, copyText, pageUrl, requireAuth, loadMembers, loadScript, fileIcon, setBadge, hasV2, V2_NOTICE, hasV3, V3_NOTICE, TASK_STATUS, CONSULT_STATUS, ymdLocal, ddayDate, loadCases, EVENT_KIND, fmtWon, dday, openPasswordDialog, STATUS_LABEL };
+  window.App = { tipBars, browserKind, loadTeams, teamName, teamBadge, teamChoices, visPicker, me: () => myProfile, unlockChat, isHtml, loadHtmlText, htmlFrame, openInbox: () => myProfile && openInbox(myProfile), alertState, hasV64, openProfile: () => myProfile && openProfileDialog(myProfile), honor, avatar, avColor, people, remember, signAvatars, sendMail, setTheme, hasV6, V6_NOTICE_TEXT, saveFile, dueBadge, hasV5, V5_NOTICE, logActivity, attachMention, hasV4, V4_NOTICE, refreshChatBadge: () => refreshChat(), snapshotFile, uploadFile, sb, cfg, configured, esc, fmtDate, fmtSize, statusBadge, toast, errMsg, copyText, pageUrl, requireAuth, loadMembers, loadScript, fileIcon, setBadge, hasV2, V2_NOTICE, hasV3, V3_NOTICE, TASK_STATUS, CONSULT_STATUS, ymdLocal, ddayDate, loadCases, EVENT_KIND, fmtWon, dday, openPasswordDialog, STATUS_LABEL };
 })();

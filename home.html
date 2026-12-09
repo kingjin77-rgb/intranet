@@ -12,10 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=7.0.1">
+<link rel="stylesheet" href="style.css?v=7.1.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=7.0.1"></script>
-<script src="app.js?v=7.0.1"></script>
+<script src="config.js?v=7.1.0"></script>
+<script src="app.js?v=7.1.0"></script>
+<script src="xmas.js?v=7.1.0"></script>
 </head>
 <body>
 <main class="container">
@@ -80,7 +81,7 @@
   const { sb, esc, fmtDate, statusBadge, fileIcon } = App;
   const me = await App.requireAuth();
   const now = new Date();
-  document.getElementById('hello').textContent = `안녕하세요, ${me.name}님`;
+  document.getElementById('hello').textContent = window.Xmas && Xmas.on ? `🎄 메리 크리스마스, ${me.name}님!` : `안녕하세요, ${me.name}님`;
   // 내 아바타: 누르면 내 정보(아바타 고르기) 창
   const hAv = document.getElementById('helloAv');
   hAv.innerHTML = `${App.avatar(me.id, 56, 'me-av')}<small>✏️ 아바타 바꾸기</small>`;

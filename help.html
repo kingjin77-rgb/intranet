@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=7.0.1">
+<link rel="stylesheet" href="style.css?v=7.1.0">
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner">
@@ -44,6 +44,23 @@
       <li>작은 창이 뜨면 로그인 → 위쪽 <b>🔔 알림 켜기</b></li>
     </ol>
     <p class="tip">✔ 툴바 아이콘을 누르면 작은 창이 열리고, 크롬을 켤 때 자동으로 열립니다. 아이콘의 숫자는 <b>내 컨펌 대기</b> 개수입니다.</p>
+    <h3 style="margin-top:14px">🔄 새 버전으로 바꾸기 (인트라넷에 "확장프로그램을 새 버전으로" 띠가 뜨면)</h3>
+    <ol>
+      <li><code>chrome://extensions</code> → 제이엘 인트라넷 <b>[세부정보]</b> → 아래쪽 <b>소스</b>에 적힌 폴더 위치 확인</li>
+      <li>위 1번처럼 새 <b>extension.zip</b> 받기 → 압축 풀기 → <code>jl-intranet-extension</code> 폴더 안의 <b>파일 전부를 그 폴더에 덮어쓰기</b></li>
+      <li>제이엘 인트라넷의 <b>↻ 새로고침</b> → 버전 확인 → <b>[오류]</b>가 있으면 <b>모두 지우기</b></li>
+    </ol>
+    <p class="muted">헷갈리면 [삭제] 후 새로 푼 폴더로 다시 <b>압축해제된 확장 프로그램을 로드</b>해도 됩니다.</p>
+  </section>
+
+  <section class="card guide" id="default-browser">
+    <h2>🌐 링크가 크롬으로 열리게 (기본 브라우저 바꾸기)</h2>
+    <p class="muted">채팅·카톡·메일에서 누른 인트라넷 링크가 웨일·엣지로 열리면, 크롬 확장프로그램과 PC 알림이 따로 놀게 됩니다. 기본 브라우저를 크롬으로 바꾸세요.</p>
+    <ul>
+      <li><b>윈도우 PC</b>: 시작 → <b>설정</b> → <b>앱</b> → <b>기본 앱</b> → <b>Google Chrome</b> → 맨 위 <b>[기본값으로 설정]</b></li>
+      <li><b>안드로이드</b>: <b>설정</b> → <b>애플리케이션</b> → <b>기본 앱 선택</b> → <b>브라우저 앱</b> → <b>Chrome</b></li>
+      <li><b>아이폰</b>: <b>설정</b> → <b>Chrome</b> → <b>기본 브라우저 앱</b> → <b>Chrome</b></li>
+    </ul>
   </section>
 
   <section class="card guide" data-guide="whale">

@@ -10,3 +10,5 @@ window.addEventListener('message', (e) => {
 
 // 확장프로그램 창으로 접속했다는 표시 (관리자 화면의 '사용 기기'에 🧩로 보임)
 document.documentElement.dataset.intranetExt = '1';
+// 인트라넷이 '새 버전으로 바꾸세요' 안내를 띄울 수 있게 버전도 알려 준다
+document.documentElement.dataset.intranetExtVer = chrome.runtime.getManifest().version;
