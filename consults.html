@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=7.9.0">
+<link rel="stylesheet" href="style.css?v=8.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=7.9.0"></script>
-<script src="app.js?v=7.9.0"></script>
-<script src="xmas.js?v=7.9.0"></script>
+<script src="config.js?v=8.0.0"></script>
+<script src="app.js?v=8.0.0"></script>
+<script src="xmas.js?v=8.0.0"></script>
 </head>
 <body>
 <main class="container">
@@ -78,7 +78,7 @@
     el.innerHTML = list.map(r => {
       const late = r.follow_up_date && r.follow_up_date < today && (r.status === 'new' || r.status === 'followup');
       return `<div class="doc-item consult${late ? ' late' : ''}" id="c-${r.id}" data-id="${r.id}">
-        <div class="row1"><span>📞</span><span class="title">${esc(r.client_name)}</span>
+        <div class="row1"><span class="row-ic">${App.navIcon('📞')}</span><span class="title">${esc(r.client_name)}</span>
           ${r.follow_up_date && (r.status === 'new' || r.status === 'followup') ? `<span class="badge ${late ? 'rejected' : 'myturn'}">연락 ${App.ddayDate(r.follow_up_date)}</span>` : ''}
           <span class="badge ${r.status === 'retained' ? 'approved' : r.status === 'dropped' ? 'none' : 'pending'}">${App.CONSULT_STATUS[r.status]}</span></div>
         ${r.summary ? `<div class="consult-sum">${esc(r.summary)}</div>` : ''}
@@ -86,10 +86,10 @@
           ${r.phone ? `<button class="link-btn copy" data-copy="${esc(r.phone)}">📱 ${esc(r.phone)}</button>` : ''}
           ${r.email ? `<span>✉️ ${esc(r.email)}</span>` : ''}
           <span>상담 ${esc(nameOf[r.created_by] || '')} · ${fmtDate(r.created_at)}</span>
-          ${r.case_id ? `<a href="case.html?id=${encodeURIComponent(r.case_id)}">⚖️ 사건 보기</a>` : ''}
+          ${r.case_id ? `<a href="case.html?id=${encodeURIComponent(r.case_id)}">사건 보기</a>` : ''}
         </div>
         <div class="btn-row" style="margin-top:8px">
-          ${r.status !== 'retained' ? '<button class="btn sm" data-act="retain">✅ 수임 → 사건 만들기</button>' : ''}
+          ${r.status !== 'retained' ? '<button class="btn sm" data-act="retain">수임 → 사건 만들기</button>' : ''}
           <button class="btn ghost sm" data-act="edit">수정</button>
           ${r.status !== 'retained' ? `<select class="status-sel" data-act="status" aria-label="상태">${['new', 'followup', 'dropped'].map(k => `<option value="${k}"${r.status === k ? ' selected' : ''}>${App.CONSULT_STATUS[k]}</option>`).join('')}</select>` : ''}
           ${r.created_by === me.id || me.role === 'admin' ? '<button class="link-btn" data-act="del">삭제</button>' : ''}

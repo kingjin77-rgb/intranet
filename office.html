@@ -12,20 +12,20 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=7.9.0">
+<link rel="stylesheet" href="style.css?v=8.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=7.9.0"></script>
-<script src="app.js?v=7.9.0"></script>
-<script src="xmas.js?v=7.9.0"></script>
+<script src="config.js?v=8.0.0"></script>
+<script src="app.js?v=8.0.0"></script>
+<script src="xmas.js?v=8.0.0"></script>
 </head>
 <body>
 <main class="container">
   <div class="page-title">근태·예약</div>
   <div id="v5"></div>
   <div class="tabs" id="tabs">
-    <button class="tab active" data-tab="clock">🕘 출퇴근</button>
-    <button class="tab" data-tab="leave">🌴 휴가·외근 <span id="leaveBadge"></span></button>
-    <button class="tab" data-tab="book">📅 회의실·차량 예약</button>
+    <button class="tab active" data-tab="clock">출퇴근</button>
+    <button class="tab" data-tab="leave">휴가·외근 <span id="leaveBadge"></span></button>
+    <button class="tab" data-tab="book">회의실·차량 예약</button>
   </div>
 
   <!-- 출퇴근 -->
@@ -68,7 +68,7 @@
       <div class="btn-row"><button class="btn" type="submit">신청하기</button></div>
     </form>
     <div class="card" id="toApproveCard" hidden>
-      <h2>✍️ 내가 승인할 신청 <span class="count" id="toApproveCount"></span></h2>
+      <h2>내가 승인할 신청 <span class="count" id="toApproveCount"></span></h2>
       <ul class="people leave-list" id="toApprove"></ul>
     </div>
     <div class="card">

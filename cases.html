@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=7.9.0">
+<link rel="stylesheet" href="style.css?v=8.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=7.9.0"></script>
-<script src="app.js?v=7.9.0"></script>
-<script src="xmas.js?v=7.9.0"></script>
+<script src="config.js?v=8.0.0"></script>
+<script src="app.js?v=8.0.0"></script>
+<script src="xmas.js?v=8.0.0"></script>
 </head>
 <body>
 <main class="container">
@@ -82,12 +82,12 @@
     list.innerHTML = rows.map(c => {
       const ev = nextEvent[c.id];
       return `<a class="doc-item" href="case.html?id=${encodeURIComponent(c.id)}">
-        <div class="row1"><span>⚖️</span><span class="title">${esc(c.name)}</span>${App.teamBadge(c.team_id)}
+        <div class="row1"><span class="row-ic">${App.navIcon('⚖️')}</span><span class="title">${esc(c.name)}</span>${App.teamBadge(c.team_id)}
           ${ev ? `<span class="badge myturn">${App.dday(ev.starts_at)}</span>` : ''}</div>
         <div class="meta">
           ${c.client ? `<span>👤 ${esc(c.client)}</span>` : ''}
           ${c.case_no ? `<span>${esc(c.case_no)}</span>` : ''}
-          <span>📄 문서 ${counts[c.id] || 0}</span>
+          <span>문서 ${counts[c.id] || 0}</span>
           ${ev ? `<span>📅 ${esc(ev.title)} ${fmtDate(ev.starts_at)}</span>` : ''}
         </div></a>`;
     }).join('');

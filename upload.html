@@ -12,12 +12,12 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=7.9.0">
+<link rel="stylesheet" href="style.css?v=8.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=7.9.0"></script>
-<script src="app.js?v=7.9.0"></script>
-<script src="xmas.js?v=7.9.0"></script>
-<script src="video.js?v=7.9.0"></script>
+<script src="config.js?v=8.0.0"></script>
+<script src="app.js?v=8.0.0"></script>
+<script src="xmas.js?v=8.0.0"></script>
+<script src="video.js?v=8.0.0"></script>
 </head>
 <body>
 <main class="container" style="max-width:640px">
@@ -26,8 +26,8 @@
   <div class="notice" id="prevNotice" hidden style="margin-bottom:12px"></div>
 
   <div class="tabs" id="modeTabs" hidden>
-    <button class="tab active" type="button" data-mode="file">📄 파일 올리기</button>
-    <button class="tab" type="button" data-mode="form">📝 양식 작성 (기안·지출·출장)</button>
+    <button class="tab active" type="button" data-mode="file">파일 올리기</button>
+    <button class="tab" type="button" data-mode="form">양식 작성 (기안·지출·출장)</button>
   </div>
 
   <form class="card" id="form">
@@ -44,7 +44,7 @@
         <span class="muted" id="dropHint">파일을 고르거나 여기에 끌어다 놓으세요</span>
       </div>
       <ul class="file-pick" id="fileList"></ul>
-      <p class="muted" style="margin-top:6px">✅ 바로 보기: PDF, 사진, 워드(.docx), 엑셀(.xlsx), 🎬 영상(50MB 넘으면 자동으로 줄여서 올림), 🌐 웹 PT(.html) &nbsp;·&nbsp; ⬇️ 다운로드해야 보임: PPT, 한글, ZIP, 옛날 형식(.doc·.xls)</p>
+      <p class="muted" style="margin-top:6px">바로 보기: PDF, 사진, 워드(.docx), 엑셀(.xlsx), 🎬 영상(50MB 넘으면 자동으로 줄여서 올림), 🌐 웹 PT(.html) &nbsp;·&nbsp; ⬇️ 다운로드해야 보임: PPT, 한글, ZIP, 옛날 형식(.doc·.xls)</p>
       <div class="notice" id="previewNotice" hidden></div>
     </div>
 
@@ -251,7 +251,7 @@
     if (!bad.length) { notice.hidden = true; return; }
     const kinds = [...new Set(bad.map(f => (f.name.match(/\.([A-Za-z0-9]+)$/) || [, ''])[1].toLowerCase().replace(/x$/, '')))];
     notice.innerHTML = `${bad.map(f => esc(f.name)).join(', ')}: <b>미리보기가 안 되고</b> 다운로드해야 볼 수 있습니다. 휴대폰에서는 열리지 않을 수 있어요.`
-      + kinds.filter(k => HOW_TO_PDF[k]).map(k => `<br>👉 PDF로 바꿔서 올리면 바로 보입니다: ${HOW_TO_PDF[k]}`).join('');
+      + kinds.filter(k => HOW_TO_PDF[k]).map(k => `<br>PDF로 바꿔서 올리면 바로 보입니다: ${HOW_TO_PDF[k]}`).join('');
     notice.hidden = false;
   }
   async function addFiles(list) {

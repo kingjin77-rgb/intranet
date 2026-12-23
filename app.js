@@ -6,7 +6,7 @@
   const sb = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
 
   // 배포할 때마다 version.json 과 함께 올린다. 다르면 "새 버전" 안내를 띄운다.
-  const APP_VERSION = '7.9.0';
+  const APP_VERSION = '8.0.0';
 
   const STATUS_LABEL = { pending: '컨펌중', approved: '컨펌완료', rejected: '반려', none: '공유' };
 
@@ -378,7 +378,7 @@
       <p class="muted">컨펌 요청·업무 지시·코멘트가 오면 <b>휴대폰이 잠겨 있어도</b> 바로 알려드립니다. 알림이 꺼져 있으면 요청이 와도 모르고 지나갑니다.</p>
       ${st === 'ask' ? '' : ALERT_HELP[st]}
       <div class="btn-row">
-        ${st === 'ask' ? '<button class="btn" type="button" data-on>🔔 알림 켜기</button>' : ''}
+        ${st === 'ask' ? '<button class="btn" type="button" data-on>알림 켜기</button>' : ''}
         <button class="btn ghost" type="button" data-later>나중에</button>
       </div></div>`;
     document.body.appendChild(wrap);
@@ -438,7 +438,7 @@
       el.innerHTML = `<span class="vis-label">${esc(label)}</span><div class="seg vis-seg">
         <button type="button" data-team=""${cur || who ? '' : ' class="on"'}>${allLabel}</button>
         ${opts.map(t => `<button type="button" data-team="${esc(t.id)}"${!who && cur === t.id ? ' class="on"' : ''}>🔒 ${esc(t.name)}${teamWord}</button>`).join('')}
-        ${people ? `<button type="button" data-who="1"${who ? ' class="on"' : ''}>👤 지정한 사람만</button>` : ''}</div>
+        ${people ? `<button type="button" data-who="1"${who ? ' class="on"' : ''}>지정한 사람만</button>` : ''}</div>
         ${who ? `<div class="vis-people">${members.map(m => `<label class="vis-person${picked.has(m.id) ? ' on' : ''}"><input type="checkbox" value="${m.id}"${picked.has(m.id) ? ' checked' : ''}> ${esc(m.name)}${m.dept ? ` <small>${esc(m.dept)}</small>` : ''}</label>`).join('')}</div>` : ''}
         <span class="vis-hint muted">${who ? (picked.size ? `나 + 고른 ${picked.size}명 + 이 문서 컨펌자 + 관리자(대표님)만 볼 수 있습니다. 다른 직원에겐 목록·알림·파일 모두 안 보입니다` : '볼 사람을 한 명 이상 골라 주세요')
           : cur ? `${esc(teamName(cur))}과 관리자(대표·변호사님)만 볼 수 있습니다` : '모든 직원이 볼 수 있습니다'}</span>`;
@@ -460,7 +460,7 @@
   }
   // 문서 공개 범위 배지: 지정한 사람만 > 팀 > (전체 공개는 표시 없음)
   const accessBadge = (d) => (d && d.viewers && d.viewers.length
-    ? `<span class="badge team-badge" title="지정한 ${d.viewers.length}명과 올린 사람·컨펌자·관리자만 볼 수 있습니다">👤 지정 ${d.viewers.length}명</span>` : teamBadge(d && d.team_id));
+    ? `<span class="badge team-badge" title="지정한 ${d.viewers.length}명과 올린 사람·컨펌자·관리자만 볼 수 있습니다">지정 ${d.viewers.length}명</span>` : teamBadge(d && d.team_id));
 
   // =====================================================================
   // 안내 띠: 알림이 안 되는 앱 안 브라우저만
@@ -544,9 +544,9 @@
     wrap.className = 'modal-back';
     wrap.id = 'inboxDialog';
     wrap.innerHTML = `<div class="card modal inbox-modal">
-      <div class="inbox-head"><h2>🔔 알림</h2><button class="btn ghost sm" type="button" id="inboxAll">모두 읽음</button><button class="x" type="button" data-close aria-label="닫기">✕</button></div>
+      <div class="inbox-head"><h2>알림</h2><button class="btn ghost sm" type="button" id="inboxAll">모두 읽음</button><button class="x" type="button" data-close aria-label="닫기">✕</button></div>
       <div class="alert-status ${st === 'on' ? 'ok' : 'off'}"><span>${ALERT_LABEL[st]}</span>
-        ${st === 'ask' ? '<button class="btn sm" type="button" id="alertOn">🔔 알림 켜기</button>' : ''}
+        ${st === 'ask' ? '<button class="btn sm" type="button" id="alertOn">알림 켜기</button>' : ''}
         ${st === 'on' ? '<button class="btn ghost sm" type="button" id="alertTest">시험 보내기</button>' : ''}</div>
       ${ALERT_HELP[st] ? `<div class="alert-help">${ALERT_HELP[st]}</div>` : ''}
       <ul class="inbox-list" id="inboxList"><li class="muted">불러오는 중…</li></ul></div>`;
@@ -633,7 +633,7 @@
     if (!sb.auth.mfa) { row.innerHTML = '<span class="muted">이 브라우저에서는 쓸 수 없습니다.</span>'; return; }
     const f = await otpFactor().catch(() => null);
     row.innerHTML = f
-      ? '<span class="otp-on">✅ 켜짐 — 채팅에 들어갈 때 OTP 6자리를 묻습니다</span><button class="btn ghost sm" type="button" data-otp="off">끄기</button>'
+      ? '<span class="otp-on">켜짐 — 채팅에 들어갈 때 OTP 6자리를 묻습니다</span><button class="btn ghost sm" type="button" data-otp="off">끄기</button>'
       : '<span class="muted">꺼짐 — 켜면 비밀번호가 새도 채팅은 못 봅니다 (무료 OTP 앱 필요)</span><button class="btn sm" type="button" data-otp="on">켜기</button>';
     row.querySelector('[data-otp]').onclick = () => (f ? otpOff(f, row) : otpOn(row));
   }
@@ -684,12 +684,12 @@
         <div class="seg" id="fsSeg">${[['1', '보통'], ['2', '크게'], ['3', '아주 크게']].map(([k, v]) => `<button type="button" data-fs="${k}"${(document.documentElement.dataset.fs || '2') === k ? ' class="on"' : ''}>${v}</button>`).join('')}</div>
         <h3>화면</h3>
         <div class="seg" id="themeSeg">${[['light', '밝게'], ['dark', '어둡게']].map(([k, v]) => `<button type="button" data-theme="${k}"${theme === k ? ' class="on"' : ''}>${v}</button>`).join('')}</div>
-        ${window.Xmas && Xmas.season ? `<h3>🎄 크리스마스 장식</h3>
+        ${window.Xmas && Xmas.season ? `<h3>크리스마스 장식</h3>
         <div class="seg" id="xmasSeg"><button type="button" data-x="1"${Xmas.on ? ' class="on"' : ''}>켜기 ☃️</button><button type="button" data-x="0"${Xmas.on ? '' : ' class="on"'}>끄기</button></div>` : ''}
-        <h3>🔐 채팅 2단계 인증</h3>
+        <h3>채팅 2단계 인증</h3>
         <div class="otp-row" id="otpRow"><span class="muted">확인 중…</span></div>
         <div class="btn-row">
-          <button class="btn ghost" type="button" id="pwOpen">🔑 비밀번호 변경</button>
+          <button class="btn ghost" type="button" id="pwOpen">비밀번호 변경</button>
           <button class="btn" type="button" data-close style="margin-left:auto">닫기</button>
         </div>
       </div>`;
@@ -1072,7 +1072,7 @@
   async function requireAuth(opt = {}) {
     if (!sb) {
       renderHeader(null);
-      showFatal('<h2>⚙️ 설정 필요</h2><p class="muted">config.js 에 Supabase URL과 anon key를 입력하세요. 자세한 방법은 README.md 를 참고하세요.</p>');
+      showFatal('<h2>설정 필요</h2><p class="muted">config.js 에 Supabase URL과 anon key를 입력하세요. 자세한 방법은 README.md 를 참고하세요.</p>');
       throw new Error('not configured');
     }
     const { data: { session } } = await sb.auth.getSession();
@@ -1122,7 +1122,7 @@
     wrap.className = 'modal-back';
     wrap.innerHTML = `
       <form class="card modal">
-        <h2>🔑 비밀번호 설정</h2>
+        <h2>비밀번호 설정</h2>
         <p class="muted">${intro || '비밀번호를 정해 두면 다음부터 메일 확인 없이 <b>이메일 + 비밀번호</b>로 바로 로그인합니다.'}</p>
         <label for="pw1">새 비밀번호 (8자 이상)</label>
         <input type="password" id="pw1" minlength="8" autocomplete="new-password" required>
@@ -1369,8 +1369,8 @@
     const pc = !isAndroid && !isIOS;
     const ext = document.documentElement.dataset.intranetExt === '1';
     const text = !pc ? '<b>인트라넷을 앱으로 설치</b>하면 홈 화면에서 바로 열 수 있어요.'
-      : ext ? '<b>💻 PC 앱으로 설치</b>하세요. 확장프로그램 대신 쓰는 앱이라 <b>업데이트가 자동</b>입니다.'
-      : '<b>💻 PC 앱으로 설치</b> — 버튼 한 번이면 작은 창·작업표시줄 숫자·알림, 업데이트는 자동입니다.';
+      : ext ? '<b>PC 앱으로 설치</b>하세요. 확장프로그램 대신 쓰는 앱이라 <b>업데이트가 자동</b>입니다.'
+      : '<b>PC 앱으로 설치</b> — 버튼 한 번이면 작은 창·작업표시줄 숫자·알림, 업데이트는 자동입니다.';
     showInstallTip(text, async () => {
       e.prompt();
       await e.userChoice.catch(() => {});
@@ -1380,9 +1380,9 @@
   // 카톡 안 브라우저나 아이폰 사파리는 설치 버튼이 없어서 방법을 안내
   if (!isStandalone) {
     if (isInApp && (isIOS || isAndroid)) {
-      showInstallTip('<a href="install.html"><b>📲 휴대폰 앱으로 설치하기</b></a><br>카톡에서는 설치가 안 돼요. 눌러서 안내대로 하세요.');
+      showInstallTip('<a href="install.html"><b>휴대폰 앱으로 설치하기</b></a><br>카톡에서는 설치가 안 돼요. 눌러서 안내대로 하세요.');
     } else if (isIOS || isAndroid) {
-      showInstallTip('<a href="install.html"><b>📲 휴대폰 앱으로 설치하기</b></a><br>홈 화면 아이콘으로 열고 알림도 받아요.');
+      showInstallTip('<a href="install.html"><b>휴대폰 앱으로 설치하기</b></a><br>홈 화면 아이콘으로 열고 알림도 받아요.');
     }
   }
 
@@ -1392,5 +1392,5 @@
     (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
   }
 
-  window.App = { accessBadge, tipBars, browserKind, loadTeams, teamName, teamBadge, teamChoices, visPicker, me: () => myProfile, unlockChat, isHtml, loadHtmlText, htmlFrame, openInbox: () => myProfile && openInbox(myProfile), alertState, hasV64, openProfile: () => myProfile && openProfileDialog(myProfile), honor, avatar, avColor, people, remember, signAvatars, sendMail, setTheme, hasV6, V6_NOTICE_TEXT, saveFile, dueBadge, hasV5, V5_NOTICE, logActivity, attachMention, hasV4, V4_NOTICE, refreshChatBadge: () => refreshChat(), snapshotFile, uploadFile, sb, cfg, configured, esc, fmtDate, fmtSize, statusBadge, toast, errMsg, copyText, pageUrl, requireAuth, loadMembers, loadScript, fileIcon, setBadge, hasV2, V2_NOTICE, hasV3, V3_NOTICE, TASK_STATUS, CONSULT_STATUS, ymdLocal, ddayDate, loadCases, EVENT_KIND, fmtWon, dday, openPasswordDialog, STATUS_LABEL };
+  window.App = { navIcon, accessBadge, tipBars, browserKind, loadTeams, teamName, teamBadge, teamChoices, visPicker, me: () => myProfile, unlockChat, isHtml, loadHtmlText, htmlFrame, openInbox: () => myProfile && openInbox(myProfile), alertState, hasV64, openProfile: () => myProfile && openProfileDialog(myProfile), honor, avatar, avColor, people, remember, signAvatars, sendMail, setTheme, hasV6, V6_NOTICE_TEXT, saveFile, dueBadge, hasV5, V5_NOTICE, logActivity, attachMention, hasV4, V4_NOTICE, refreshChatBadge: () => refreshChat(), snapshotFile, uploadFile, sb, cfg, configured, esc, fmtDate, fmtSize, statusBadge, toast, errMsg, copyText, pageUrl, requireAuth, loadMembers, loadScript, fileIcon, setBadge, hasV2, V2_NOTICE, hasV3, V3_NOTICE, TASK_STATUS, CONSULT_STATUS, ymdLocal, ddayDate, loadCases, EVENT_KIND, fmtWon, dday, openPasswordDialog, STATUS_LABEL };
 })();

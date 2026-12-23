@@ -12,15 +12,15 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=7.9.0">
+<link rel="stylesheet" href="style.css?v=8.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=7.9.0"></script>
-<script src="app.js?v=7.9.0"></script>
-<script src="xmas.js?v=7.9.0"></script>
+<script src="config.js?v=8.0.0"></script>
+<script src="app.js?v=8.0.0"></script>
+<script src="xmas.js?v=8.0.0"></script>
 </head>
 <body>
 <main class="container">
-  <div class="av-banner" id="avBanner" hidden>🦊 나만의 아바타를 골라보세요 <button class="btn sm" type="button" id="avBannerGo">고르기</button><button class="x" type="button" id="avBannerX" aria-label="닫기">✕</button></div>
+  <div class="av-banner" id="avBanner" hidden>나만의 아바타를 골라보세요 <button class="btn sm" type="button" id="avBannerGo">고르기</button><button class="x" type="button" id="avBannerX" aria-label="닫기">✕</button></div>
   <div class="home-hello">
     <div class="hello-row">
       <button class="hello-av" type="button" id="helloAv" title="아바타 바꾸기" hidden></button>
@@ -40,32 +40,32 @@
 
   <!-- 한눈에 보기: 숫자 타일 + 그래프 -->
   <section class="kpis" id="kpis">
-    <a class="kpi" href="index.html?tab=myturn"><span class="kpi-label">✍️ 내 컨펌 대기</span><b class="kpi-num" id="kTurn">–</b><span class="kpi-sub" id="kTurnSub">&nbsp;</span></a>
-    <a class="kpi" href="index.html?tab=history"><span class="kpi-label">✅ 이번 주 내가 처리</span><b class="kpi-num" id="kDone">–</b><span class="kpi-sub" id="kDoneSub">컨펌·반려</span></a>
-    <a class="kpi" href="tasks.html"><span class="kpi-label">📌 내 할 일</span><b class="kpi-num" id="kTask">–</b><span class="kpi-sub" id="kTaskSub">&nbsp;</span></a>
-    <a class="kpi" href="index.html"><span class="kpi-label">📄 최근 14일 새 문서</span><b class="kpi-num" id="kDocs">–</b><span class="kpi-sub"><svg class="spark" id="kSpark" viewBox="0 0 140 28" preserveAspectRatio="none"></svg></span></a>
+    <a class="kpi" href="index.html?tab=myturn"><span class="kpi-label">내 컨펌 대기</span><b class="kpi-num" id="kTurn">–</b><span class="kpi-sub" id="kTurnSub">&nbsp;</span></a>
+    <a class="kpi" href="index.html?tab=history"><span class="kpi-label">이번 주 내가 처리</span><b class="kpi-num" id="kDone">–</b><span class="kpi-sub" id="kDoneSub">컨펌·반려</span></a>
+    <a class="kpi" href="tasks.html"><span class="kpi-label">내 할 일</span><b class="kpi-num" id="kTask">–</b><span class="kpi-sub" id="kTaskSub">&nbsp;</span></a>
+    <a class="kpi" href="index.html"><span class="kpi-label">최근 14일 새 문서</span><b class="kpi-num" id="kDocs">–</b><span class="kpi-sub"><svg class="spark" id="kSpark" viewBox="0 0 140 28" preserveAspectRatio="none"></svg></span></a>
   </section>
   <div class="dash-grid">
-    <section class="card viz" id="vizStatus"><h2>📊 문서 상태 <span class="count">최근 30일</span></h2><div class="donut-wrap" id="donut"><span class="skel" style="width:60%"></span></div></section>
-    <section class="card viz" id="vizTasks"><h2>👥 담당자별 업무</h2><div id="taskBars"><span class="skel" style="width:80%"></span></div></section>
-    <section class="card viz" id="vizTrend"><h2>📈 문서 등록 추이 <span class="count">최근 14일</span></h2><div id="trend"><span class="skel"></span></div>
+    <section class="card viz" id="vizStatus"><h2>문서 상태 <span class="count">최근 30일</span></h2><div class="donut-wrap" id="donut"><span class="skel" style="width:60%"></span></div></section>
+    <section class="card viz" id="vizTasks"><h2>담당자별 업무</h2><div id="taskBars"><span class="skel" style="width:80%"></span></div></section>
+    <section class="card viz" id="vizTrend"><h2>문서 등록 추이 <span class="count">최근 14일</span></h2><div id="trend"><span class="skel"></span></div>
       <div class="online" id="online" hidden><span class="muted">지금 접속 중</span><span class="online-avs" id="onlineAvs"></span></div></section>
   </div>
 
   <div class="home-grid">
-    <section class="card"><h2>✍️ 내 컨펌 대기 <span class="count" id="cTurn"></span></h2><ul class="home-list" id="turn"></ul>
-      <a class="more" href="index.html?tab=myturn">문서함에서 보기 →</a> <a class="more" href="index.html?tab=history">📜 컨펌 기록 →</a></section>
-    <section class="card"><h2>📌 내 할 일 <span class="count" id="cTask"></span></h2><ul class="home-list" id="tasks"></ul>
+    <section class="card"><h2>내 컨펌 대기 <span class="count" id="cTurn"></span></h2><ul class="home-list" id="turn"></ul>
+      <a class="more" href="index.html?tab=myturn">문서함에서 보기 →</a> <a class="more" href="index.html?tab=history">컨펌 기록 →</a></section>
+    <section class="card"><h2>내 할 일 <span class="count" id="cTask"></span></h2><ul class="home-list" id="tasks"></ul>
       <a class="more" href="tasks.html">업무 전체 →</a></section>
-    <section class="card"><h2>📅 7일 안의 일정 <span class="count" id="cEv"></span></h2><ul class="home-list" id="events"></ul>
+    <section class="card"><h2>7일 안의 일정 <span class="count" id="cEv"></span></h2><ul class="home-list" id="events"></ul>
       <a class="more" href="calendar.html">달력 →</a></section>
-    <section class="card"><h2>📢 안 읽은 공지 <span class="count" id="cNotice"></span></h2><ul class="home-list" id="notices"></ul>
+    <section class="card"><h2>안 읽은 공지 <span class="count" id="cNotice"></span></h2><ul class="home-list" id="notices"></ul>
       <a class="more" href="notices.html">공지 전체 →</a></section>
-    <section class="card"><h2>📞 연락할 상담 <span class="count" id="cCons"></span></h2><ul class="home-list" id="consults"></ul>
+    <section class="card"><h2>연락할 상담 <span class="count" id="cCons"></span></h2><ul class="home-list" id="consults"></ul>
       <a class="more" href="consults.html">상담 전체 →</a></section>
-    <section class="card"><h2>📄 최근 문서</h2><ul class="home-list" id="recent"></ul>
+    <section class="card"><h2>최근 문서</h2><ul class="home-list" id="recent"></ul>
       <a class="more" href="index.html">문서함 →</a></section>
-    <section class="card" id="moneyCard" hidden><h2>💰 수임료 현황 (진행 사건)</h2>
+    <section class="card" id="moneyCard" hidden><h2>수임료 현황 (진행 사건)</h2>
       <div class="money">
         <div><span>계약 합계</span><b id="mFee">-</b></div>
         <div><span>입금 합계</span><b id="mPaid">-</b></div>
@@ -84,7 +84,7 @@
   document.getElementById('hello').textContent = window.Xmas && Xmas.on ? `🎄 메리 크리스마스, ${me.name}님!` : `안녕하세요, ${me.name}님`;
   // 내 아바타: 누르면 내 정보(아바타 고르기) 창
   const hAv = document.getElementById('helloAv');
-  hAv.innerHTML = `${App.avatar(me.id, 56, 'me-av')}<small>✏️ 아바타 바꾸기</small>`;
+  hAv.innerHTML = `${App.avatar(me.id, 56, 'me-av')}<small>아바타 바꾸기</small>`;
   hAv.hidden = false;
   hAv.onclick = () => App.openProfile();
   App.signAvatars([me]).then(() => { const el = hAv.querySelector('.me-av'); if (el) el.outerHTML = App.avatar(me.id, 56, 'me-av'); });
