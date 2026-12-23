@@ -6,7 +6,7 @@
   const sb = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
 
   // 배포할 때마다 version.json 과 함께 올린다. 다르면 "새 버전" 안내를 띄운다.
-  const APP_VERSION = '7.6.0';
+  const APP_VERSION = '7.7.0';
 
   const STATUS_LABEL = { pending: '컨펌중', approved: '컨펌완료', rejected: '반려', none: '공유' };
 
@@ -188,6 +188,31 @@
   }
   function remember(list) { (list || []).forEach(p => { if (p && p.id) people[p.id] = { ...people[p.id], ...p }; }); }
 
+
+  // ----- 메뉴 아이콘 (선 아이콘. 이모지 대신 써서 업무용 화면답게) -----
+  const ICON_PATHS = {
+    '🏠': '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
+    '💬': '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/>',
+    '📄': '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/>',
+    '⚖️': '<path d="M12 3v18M7 21h10M5 7h14"/><path d="m5 7-3 7a3 3 0 0 0 6 0Z"/><path d="m19 7-3 7a3 3 0 0 0 6 0Z"/>',
+    '📌': '<path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/>',
+    '📅': '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    '📞': '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/>',
+    '📢': '<path d="M3 11v2a1 1 0 0 0 1 1h3l8 4V6L7 10H4a1 1 0 0 0-1 1Z"/><path d="M18 9a4 4 0 0 1 0 6"/>',
+    '📁': '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
+    '🕘': '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    '🛡': '<path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6Z"/>',
+    '🔍': '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    '❓': '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
+    '🔔': '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4Z"/><path d="M10 21h4"/>',
+    '↪': '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 8l4 4-4 4M14 12H4"/>',
+    '＋': '<path d="M12 5v14M5 12h14"/>',
+    '✍️': '<path d="M4 20h4L19 9l-4-4L4 16Z"/><path d="m13 7 4 4"/>',
+    '👀': '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+    '☰': '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  };
+  const navIcon = (e) => ICON_PATHS[e] ? `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[e]}</svg>` : e;
+
   // ----- 메뉴 (PC: 왼쪽 사이드바 / 휴대폰: 위쪽 바 + 아래 탭바 + 펼침 메뉴) -----
   const NAV = [
     ['home.html', '🏠', '홈'], ['chat.html', '💬', '채팅', 'chat'], ['index.html', '📄', '문서함'], ['cases.html', '⚖️', '사건'],
@@ -199,29 +224,29 @@
     if (profile) { remember([profile]); myProfile = profile; }
     const here = location.pathname.split('/').pop() || 'index.html';
     const link = ([href, icon, label, k]) => `<a href="${href}" class="${[k === 'chat' && 'nav-chat', here === href && 'on'].filter(Boolean).join(' ')}"${here === href ? ' aria-current="page"' : ''}>
-        <i>${icon}</i><span>${label}</span>${k === 'chat' ? '<span class="nav-badge chat-badge" id="chatBadge" hidden></span>' : ''}</a>`;
+        <i>${navIcon(icon)}</i><span>${label}</span>${k === 'chat' ? '<span class="nav-badge chat-badge" id="chatBadge" hidden></span>' : ''}</a>`;
     const header = document.createElement('header');
     header.className = 'topbar';
     header.innerHTML = `
       <div class="topbar-inner">
         <a class="brand" href="home.html"><span class="brand-logo${cfg.LOGO_URL ? ' has-img' : ''}">${cfg.LOGO_URL ? `<img src="${esc(cfg.LOGO_URL)}" alt="${esc(cfg.COMPANY_NAME || '')} 로고">` : esc((cfg.COMPANY_NAME || 'JL').slice(0, 2))}</span><span class="brand-name">${esc(cfg.FIRM_NAME || (cfg.COMPANY_NAME || '') + ' 인트라넷')}${cfg.FIRM_NAME ? '<small>인트라넷</small>' : ''}</span></a>
         ${profile ? '<button class="side-toggle" id="sideToggle" type="button" title="메뉴 접기/펴기" aria-label="메뉴 접기">«</button>' : ''}
-        ${profile ? '<button class="bell-quick" id="bellQuick" type="button" aria-label="알림함" title="알림함">🔔<b class="bell-badge" hidden></b></button>' : ''}
+        ${profile ? '<button class="bell-quick" id="bellQuick" type="button" aria-label="알림함" title="알림함">' + navIcon('🔔') + '<b class="bell-badge" hidden></b></button>' : ''}
         ${profile ? `<button class="me-quick" id="meQuick" type="button" aria-label="내 정보 · 아바타" title="내 정보 · 아바타">${avatar(profile, 34, 'me-av')}</button>` : ''}
-        <button class="menu-btn" id="menuBtn" type="button" aria-label="메뉴 열기">☰</button>
+        <button class="menu-btn" id="menuBtn" type="button" aria-label="메뉴 열기">${navIcon('☰')}</button>
         <nav>
           <button type="button" class="nav-close" id="navClose" aria-label="메뉴 닫기">✕</button>
-          <a href="upload.html" class="nav-cta${here === 'upload.html' ? ' on' : ''}"><i>＋</i><span>문서 올리기</span></a>
+          <a href="upload.html" class="nav-cta${here === 'upload.html' ? ' on' : ''}"><i>${navIcon('＋')}</i><span>문서 올리기</span></a>
           ${NAV.map(n => link(n) + (n[0] === 'index.html' ? `
-          <a href="index.html?tab=myturn" class="nav-sub"><i>✍️</i><span>내 컨펌 대기</span><span class="nav-badge turn-badge" hidden></span></a>
-          <a href="index.html?tab=unread" class="nav-sub"><i>👀</i><span>안 읽은 문서</span><span class="nav-badge unread-badge" hidden></span></a>` : '')).join('')}
+          <a href="index.html?tab=myturn" class="nav-sub"><i>${navIcon('✍️')}</i><span>내 컨펌 대기</span><span class="nav-badge turn-badge" hidden></span></a>
+          <a href="index.html?tab=unread" class="nav-sub"><i>${navIcon('👀')}</i><span>안 읽은 문서</span><span class="nav-badge unread-badge" hidden></span></a>` : '')).join('')}
           <div class="nav-sep"></div>
-          ${profile && profile.role === 'admin' ? `<a href="admin.html"${here === 'admin.html' ? ' class="on"' : ''}><i>🛡</i><span>직원관리</span></a>` : ''}
-          <a href="search.html" title="통합 검색"${here === 'search.html' ? ' class="on"' : ''}><i>🔍</i><span>검색</span></a>
-          <a href="help.html" title="PC·휴대폰 설치 안내"${here === 'help.html' ? ' class="on"' : ''}><i>❓</i><span>설치</span></a>
+          ${profile && profile.role === 'admin' ? `<a href="admin.html"${here === 'admin.html' ? ' class="on"' : ''}><i>${navIcon('🛡')}</i><span>직원관리</span></a>` : ''}
+          <a href="search.html" title="통합 검색"${here === 'search.html' ? ' class="on"' : ''}><i>${navIcon('🔍')}</i><span>검색</span></a>
+          <a href="help.html" title="PC·휴대폰 설치 안내"${here === 'help.html' ? ' class="on"' : ''}><i>${navIcon('❓')}</i><span>설치</span></a>
           <div class="nav-foot">
-            ${profile ? '<button id="bellBtn" type="button" title="알림함 · 알림 켜기"><i>🔔</i><span>알림</span><span class="nav-badge bell-badge" hidden></span></button>' : ''}
-            ${profile ? `<button id="meBtn" type="button" title="내 정보 · 아바타 · 비밀번호">${avatar(profile, 28, 'me-av')}<span>${esc(profile.name)}</span></button><button id="logoutBtn" type="button"><i>↪</i><span>로그아웃</span></button>` : ''}
+            ${profile ? '<button id="bellBtn" type="button" title="알림함 · 알림 켜기"><i>' + navIcon('🔔') + '</i><span>알림</span><span class="nav-badge bell-badge" hidden></span></button>' : ''}
+            ${profile ? `<button id="meBtn" type="button" title="내 정보 · 아바타 · 비밀번호">${avatar(profile, 28, 'me-av')}<span>${esc(profile.name)}</span></button><button id="logoutBtn" type="button"><i>${navIcon('↪')}</i><span>로그아웃</span></button>` : ''}
           </div>
         </nav>
       </div>`;
@@ -233,7 +258,7 @@
       const tb = document.createElement('nav');
       tb.className = 'tabbar';
       tb.innerHTML = [['home.html', '🏠', '홈'], ['index.html', '📄', '문서'], ['upload.html', '＋', '올리기'], ['chat.html', '💬', '채팅'], ['tasks.html', '📌', '업무']]
-        .map(([h, i, l]) => `<a href="${h}"${here === h ? ' class="on"' : ''}><i>${i}</i><span>${l}</span>${h === 'chat.html' ? '<b class="chat-badge" hidden></b>' : ''}</a>`).join('');
+        .map(([h, i, l]) => `<a href="${h}"${here === h ? ' class="on"' : ''}><i>${navIcon(i)}</i><span>${l}</span>${h === 'chat.html' ? '<b class="chat-badge" hidden></b>' : ''}</a>`).join('');
       document.body.appendChild(tb);
     }
     const menu = header.querySelector('#menuBtn');
