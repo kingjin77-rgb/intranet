@@ -1427,3 +1427,41 @@ svg.ic { width: 1.25em; height: 1.25em; display: block; margin: 0 auto; }
 }
 .ai-key .badge { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: calc(12px * var(--fs)); background: var(--surface-2); color: var(--text-muted); border: 1px solid var(--border); }
 .ai-key .badge.ok { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
+
+/* ───────── v7.9 공문대장 ───────── */
+.ltr-filter { display: flex; gap: 8px; margin-bottom: 12px; }
+.ltr-filter select { width: auto; flex: none; margin: 0; }
+.ltr-filter input { flex: 1; margin: 0; }
+.ltr-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow-x: auto; }
+table.ltr { width: 100%; border-collapse: collapse; font-size: calc(14px * var(--fs)); }
+table.ltr th { text-align: left; padding: 10px 8px; background: var(--soft); color: var(--text-muted); font-weight: 600; white-space: nowrap; border-bottom: 1px solid var(--border); }
+table.ltr th:first-child, table.ltr td:first-child { padding-left: 14px; }
+table.ltr td { padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: top; white-space: normal; overflow-wrap: anywhere; }
+table.ltr td[data-l="일자"], table.ltr td[data-l="구분"], table.ltr td[data-l="회신"] { white-space: nowrap; }
+table.ltr tr:last-child td { border-bottom: 0; }
+table.ltr td.empty { text-align: center; padding: 32px 12px; color: var(--text-muted); }
+.ltr-no { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--primary); }
+.ltr-title { min-width: 150px; }
+.ltr-sub { font-size: calc(12.5px * var(--fs)); color: var(--text-muted); margin-top: 2px; }
+.ltr-act { text-align: right; }
+.ltr-act .link-btn { display: block; margin-left: auto; white-space: nowrap; }
+@media (max-width: 760px) {
+  .ltr-wrap { background: none; border: 0; overflow: visible; }
+  table.ltr thead { display: none; }
+  table.ltr, table.ltr tbody { display: block; }
+  table.ltr tr { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; margin-bottom: 10px; }
+  table.ltr td { display: block; padding: 0; border: 0; }
+  table.ltr td[data-l]::before { content: attr(data-l); display: block; font-size: calc(11.5px * var(--fs)); color: var(--text-muted); }
+  table.ltr td.ltr-title, table.ltr td.ltr-act, table.ltr td.empty { grid-column: 1 / -1; }
+  table.ltr th:first-child, table.ltr td:first-child { padding-left: 0; }
+  .ltr-act { text-align: left; }
+  .ltr-act .link-btn { display: inline; margin: 0 12px 0 0; }
+  table.ltr td:empty { display: none; }
+  .ltr-title { min-width: 0; }
+}
+@media print {
+  .no-print, .topbar, .tabbar, .tabs, .ltr-filter, #newBtn, #csvBtn, #printBtn, #lForm { display: none !important; }
+  .ltr-wrap { border: 0; overflow: visible; }
+  table.ltr { font-size: 10.5pt; }
+  table.ltr th, table.ltr td { border: 1px solid #999; padding: 5px 7px; }
+}

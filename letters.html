@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>공문대장 · 사내 인트라넷</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#13294b">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="인트라넷">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="style.css?v=7.9.0">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
+<script src="config.js?v=7.9.0"></script>
+<script src="app.js?v=7.9.0"></script>
+<script src="xmas.js?v=7.9.0"></script>
+</head>
+<body>
+<main class="container">
+  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+    <div style="flex:1 1 260px;min-width:0">
+      <div class="page-title">공문대장</div>
+      <p class="muted">보낸 공문과 받은 공문을 한 장부에 적습니다. 문서번호는 저장할 때 자동으로 붙습니다.</p>
+    </div>
+    <button class="btn ghost" id="csvBtn">엑셀로 받기</button>
+    <button class="btn ghost" id="printBtn">인쇄</button>
+    <button class="btn" id="newBtn">＋ 공문 등록</button>
+  </div>
+  <div id="notice"></div>
+
+  <form class="card" id="lForm" hidden style="margin-top:16px">
+    <h2 id="formTitle">공문 등록</h2>
+    <div class="seg" id="lKind" style="margin-bottom:10px">
+      <button type="button" data-kind="out" class="on">발신 (보낸 공문)</button>
+      <button type="button" data-kind="in">수신 (받은 공문)</button>
+    </div>
+    <div class="grid2">
+      <div><label for="lDate">일자</label><input type="date" id="lDate" required></div>
+      <div><label for="lParty" id="lPartyLabel">수신처</label><input type="text" id="lParty" required maxlength="120" placeholder="예: ○○건설 주식회사"></div>
+    </div>
+    <label for="lTitle">제목</label>
+    <input type="text" id="lTitle" required maxlength="200" placeholder="예: 입주 지연에 따른 지체상금 지급 요청">
+    <div class="grid2">
+      <div><label for="lMethod">발송·접수 방법</label>
+        <select id="lMethod"><option value="">선택 안 함</option><option>우편</option><option>등기우편</option><option>내용증명</option><option>이메일</option><option>팩스</option><option>인편</option><option>전자문서</option></select></div>
+      <div><label for="lRef">상대방 문서번호 (선택)</label><input type="text" id="lRef" maxlength="80"></div>
+      <div><label for="lManager">담당</label><select id="lManager"></select></div>
+      <div><label for="lCase">사건 (선택)</label><select id="lCase"><option value="">연결 안 함</option></select></div>
+      <div><label for="lDoc">문서함 원본 (선택)</label><select id="lDoc"><option value="">연결 안 함</option></select></div>
+      <div><label for="lDue">회신 기한 (선택)</label><input type="date" id="lDue"></div>
+    </div>
+    <label for="lNote">메모 (선택)</label>
+    <textarea id="lNote" maxlength="1000" style="min-height:60px"></textarea>
+    <div class="vis-box" id="lVis"></div>
+    <div class="btn-row"><button class="btn" type="submit" id="saveBtn">저장</button><button class="btn ghost" type="button" id="cancelBtn">취소</button></div>
+  </form>
+
+  <div class="tabs" id="tabs">
+    <button class="tab active" data-tab="all">전체 <span id="nAll"></span></button>
+    <button class="tab" data-tab="out">발신 <span id="nOut"></span></button>
+    <button class="tab" data-tab="in">수신 <span id="nIn"></span></button>
+    <button class="tab" data-tab="wait">회신 대기 <span id="nWait"></span></button>
+  </div>
+  <div class="ltr-filter">
+    <select id="year" aria-label="연도"></select>
+    <input type="text" id="search" placeholder="문서번호·상대·제목 검색">
+  </div>
+  <div class="ltr-wrap"><table class="ltr" id="tbl">
+    <thead><tr><th>문서번호</th><th>일자</th><th>구분</th><th>수신처 / 발신처</th><th>제목</th><th>담당</th><th>방법</th><th>회신</th><th class="no-print"></th></tr></thead>
+    <tbody id="list"><tr><td colspan="9" class="empty">불러오는 중…</td></tr></tbody>
+  </table></div>
+</main>
+<script>
+(async () => {
+  const { sb, esc, toast, errMsg } = App;
+  const me = await App.requireAuth();
+  const f = id => document.getElementById(id);
+  const today = App.ymdLocal(new Date());
+  const members = await App.loadMembers();
+  const nameOf = Object.fromEntries(members.map(m => [m.id, m.name]));
+  let rows = [], tab = 'all', editing = null, kind = 'out', vis = null;
+
+  // 담당: 변호사를 위로
+  const isLawyer = m => (m.title || '').includes('변호사');
+  f('lManager').innerHTML = '<option value="">정하지 않음</option>' + members.slice().sort((a, b) => isLawyer(b) - isLawyer(a))
+    .map(m => `<option value="${esc(m.id)}">${esc(m.name)}${m.title ? ' ' + esc(m.title) : ''}</option>`).join('');
+  sb.from('cases').select('id,name').order('created_at', { ascending: false }).limit(200).then(({ data }) => {
+    f('lCase').insertAdjacentHTML('beforeend', (data || []).map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join(''));
+  });
+  sb.from('document_summary').select('id,title,created_at').eq('is_latest', true).order('created_at', { ascending: false }).limit(60).then(({ data }) => {
+    f('lDoc').insertAdjacentHTML('beforeend', (data || []).map(d => `<option value="${esc(d.id)}">${esc(d.title)}</option>`).join(''));
+  });
+
+  async function load() {
+    const { data, error } = await sb.from('letters').select('*').order('doc_date', { ascending: false }).order('created_at', { ascending: false }).limit(2000);
+    if (error) {
+      f('notice').innerHTML = '<div class="notice">공문대장을 준비하고 있습니다. 잠시 뒤 다시 열어 주세요.</div>';
+      f('list').innerHTML = ''; f('newBtn').hidden = true; return;
+    }
+    rows = data || [];
+    const years = [...new Set(rows.map(r => r.doc_date.slice(0, 4)).concat(today.slice(0, 4)))].sort().reverse();
+    const cur = f('year').value;
+    f('year').innerHTML = '<option value="">전체 연도</option>' + years.map(y => `<option${y === (cur || today.slice(0, 4)) ? ' selected' : ''}>${y}</option>`).join('');
+    render();
+  }
+  const waiting = r => r.reply_due && !r.replied;
+  function current() {
+    const y = f('year').value, q = f('search').value.trim().toLowerCase();
+    let list = y ? rows.filter(r => r.doc_date.startsWith(y)) : rows;
+    f('nAll').textContent = list.length || ''; f('nOut').textContent = list.filter(r => r.kind === 'out').length || '';
+    f('nIn').textContent = list.filter(r => r.kind === 'in').length || ''; f('nWait').textContent = list.filter(waiting).length || '';
+    if (tab === 'out' || tab === 'in') list = list.filter(r => r.kind === tab);
+    if (tab === 'wait') list = list.filter(waiting).sort((a, b) => (a.reply_due < b.reply_due ? -1 : 1));
+    if (q) list = list.filter(r => [r.doc_no, r.party, r.title, r.ref_no, r.note, nameOf[r.manager_id]].some(v => (v || '').toLowerCase().includes(q)));
+    return list;
+  }
+  function render() {
+    const list = current();
+    if (!list.length) { f('list').innerHTML = `<tr><td colspan="9" class="empty">${rows.length ? '해당하는 공문이 없습니다.' : '아직 적은 공문이 없습니다. [＋ 공문 등록]으로 시작하세요.'}</td></tr>`; return; }
+    f('list').innerHTML = list.map(r => {
+      const late = waiting(r) && r.reply_due < today;
+      const mine = r.created_by === me.id || r.manager_id === me.id || me.role === 'admin';
+      return `<tr data-id="${esc(r.id)}">
+        <td data-l="문서번호" class="ltr-no">${esc(r.doc_no)}</td>
+        <td data-l="일자">${esc(r.doc_date)}</td>
+        <td data-l="구분"><span class="badge ${r.kind === 'out' ? 'none' : 'pending'}">${r.kind === 'out' ? '발신' : '수신'}</span></td>
+        <td data-l="${r.kind === 'out' ? '수신처' : '발신처'}">${esc(r.party)}${r.ref_no ? `<div class="ltr-sub">${esc(r.ref_no)}</div>` : ''}</td>
+        <td data-l="제목" class="ltr-title">${esc(r.title)}${App.teamBadge(r.team_id)}
+          ${r.note ? `<div class="ltr-sub">${esc(r.note)}</div>` : ''}
+          ${r.case_id || r.document_id ? `<div class="ltr-sub no-print">${r.case_id ? `<a href="case.html?id=${encodeURIComponent(r.case_id)}">사건 보기</a>` : ''}${r.case_id && r.document_id ? ' · ' : ''}${r.document_id ? `<a href="doc.html?id=${encodeURIComponent(r.document_id)}">원본 보기</a>` : ''}</div>` : ''}</td>
+        <td data-l="담당">${esc(nameOf[r.manager_id] || '')}</td>
+        <td data-l="방법">${esc(r.method || '')}</td>
+        <td data-l="회신">${r.reply_due ? (r.replied ? '<span class="badge approved">완료</span>' : `<span class="badge ${late ? 'rejected' : 'myturn'}">${esc(r.reply_due.slice(5))}까지</span>`) : ''}</td>
+        <td class="no-print ltr-act">${mine ? `${waiting(r) ? '<button class="link-btn" data-act="done">회신 완료</button>' : ''}<button class="link-btn" data-act="edit">수정</button>` : ''}${r.created_by === me.id || me.role === 'admin' ? '<button class="link-btn" data-act="del">삭제</button>' : ''}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  function setKind(k) {
+    kind = k;
+    document.querySelectorAll('#lKind button').forEach(b => b.classList.toggle('on', b.dataset.kind === k));
+    f('lPartyLabel').textContent = k === 'out' ? '수신처' : '발신처 (보낸 곳)';
+  }
+  f('lKind').onclick = (e) => { const b = e.target.closest('button[data-kind]'); if (b && !editing) setKind(b.dataset.kind); };
+  async function openForm(r) {
+    editing = r || null;
+    f('formTitle').textContent = r ? `공문 수정 · ${r.doc_no}` : '공문 등록';
+    setKind(r ? r.kind : (tab === 'in' ? 'in' : 'out'));
+    document.querySelectorAll('#lKind button').forEach(b => (b.disabled = !!r));
+    f('lDate').value = r ? r.doc_date : today; f('lParty').value = r ? r.party : ''; f('lTitle').value = r ? r.title : '';
+    f('lMethod').value = r ? r.method || '' : ''; f('lRef').value = r ? r.ref_no || '' : '';
+    f('lManager').value = r ? r.manager_id || '' : (isLawyer(me) ? me.id : '');
+    f('lCase').value = r ? r.case_id || '' : ''; f('lDoc').value = r ? r.document_id || '' : '';
+    f('lDue').value = r ? r.reply_due || '' : ''; f('lNote').value = r ? r.note || '' : '';
+    vis = await App.visPicker(f('lVis'), { value: r ? r.team_id : null });
+    f('lForm').hidden = false; f('lParty').focus(); f('lForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  f('newBtn').onclick = () => openForm();
+  f('cancelBtn').onclick = () => (f('lForm').hidden = true);
+  f('lForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const team = vis ? vis.get() : undefined;
+    const v = { date: f('lDate').value, party: f('lParty').value.trim(), title: f('lTitle').value.trim(), method: f('lMethod').value || null,
+      ref: f('lRef').value.trim() || null, manager: f('lManager').value || null, cs: f('lCase').value || null, doc: f('lDoc').value || null,
+      due: f('lDue').value || null, note: f('lNote').value.trim() || null };
+    if (!v.party || !v.title) return toast('상대와 제목을 적어 주세요.', true);
+    f('saveBtn').disabled = true;
+    let error, made = null;
+    if (editing) {
+      const row = { doc_date: v.date, party: v.party, title: v.title, method: v.method, ref_no: v.ref, manager_id: v.manager, case_id: v.cs, document_id: v.doc, reply_due: v.due, note: v.note };
+      if (team !== undefined) row.team_id = team;
+      ({ error } = await sb.from('letters').update(row).eq('id', editing.id));
+    } else {
+      ({ data: made, error } = await sb.rpc('letter_create', { p_kind: kind, p_date: v.date, p_party: v.party, p_title: v.title, p_method: v.method, p_ref_no: v.ref,
+        p_manager: v.manager, p_case: v.cs, p_document: v.doc, p_reply_due: v.due, p_note: v.note, p_team: team === undefined ? null : team }));
+    }
+    f('saveBtn').disabled = false;
+    if (error) return toast(errMsg(error), true);
+    f('lForm').hidden = true;
+    toast(made && made.doc_no ? `등록했습니다. 문서번호 ${made.doc_no}` : '저장했습니다.');
+    load();
+  };
+
+  f('list').addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-act]'); if (!b) return;
+    const r = rows.find(x => x.id === b.closest('tr').dataset.id); if (!r) return;
+    if (b.dataset.act === 'edit') return openForm(r);
+    if (b.dataset.act === 'done') {
+      const { error } = await sb.from('letters').update({ replied: true }).eq('id', r.id);
+      if (error) return toast(errMsg(error), true);
+      return load();
+    }
+    if (b.dataset.act === 'del') {
+      if (!confirm(`${r.doc_no} 을(를) 대장에서 지울까요?\n지운 번호는 다시 쓰지 않습니다.`)) return;
+      const { error } = await sb.from('letters').delete().eq('id', r.id);
+      if (error) return toast(errMsg(error), true);
+      load();
+    }
+  });
+  f('tabs').onclick = (e) => {
+    const b = e.target.closest('.tab'); if (!b) return;
+    tab = b.dataset.tab;
+    document.querySelectorAll('#tabs .tab').forEach(t => t.classList.toggle('active', t === b));
+    render();
+  };
+  f('search').oninput = render; f('year').onchange = render;
+  f('printBtn').onclick = () => window.print();
+  // 엑셀에서 바로 열리는 CSV (한글이 깨지지 않게 BOM 을 붙인다)
+  f('csvBtn').onclick = () => {
+    const list = current();
+    if (!list.length) return toast('받을 공문이 없습니다.', true);
+    // 엑셀이 수식으로 읽지 않게 = + - @ 로 시작하는 칸은 앞에 ' 를 붙인다
+    const cell = v => { let s = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+    const head = ['문서번호', '일자', '구분', '수신처/발신처', '제목', '담당', '방법', '상대방 문서번호', '회신 기한', '회신', '메모'];
+    const body = list.map(r => [r.doc_no, r.doc_date, r.kind === 'out' ? '발신' : '수신', r.party, r.title, nameOf[r.manager_id] || '', r.method, r.ref_no, r.reply_due, r.reply_due ? (r.replied ? '완료' : '대기') : '', r.note].map(cell).join(','));
+    const blob = new Blob(['\ufeff' + [head.map(cell).join(','), ...body].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    App.saveFile(blob, `공문대장_${f('year').value || '전체'}_${today}.csv`);
+  };
+  if (new URLSearchParams(location.search).get('new')) openForm();
+  await load();
+})().catch(e => console.warn(e.message));
+</script>
+</body>
+</html>
