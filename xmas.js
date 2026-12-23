@@ -8,7 +8,8 @@
   const ls = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   // 시험용: localStorage.xmas_today = '2026-12-24'
   const today = ls('xmas_today') ? new Date(ls('xmas_today') + 'T12:00:00') : new Date();
-  const season = today.getMonth() === 11;
+  // 2026 시즌 종료(대표님 지시): 시험용 날짜(xmas_today)를 넣었을 때만 켜진다. 다음 겨울에 다시 열려면 || 뒤 조건을 지운다
+  const season = today.getMonth() === 11 && !!ls('xmas_today');
   const page = location.pathname.split('/').pop() || 'index.html';
   const workPage = ['doc.html', 'present.html', 'login.html'].includes(page);
   // 아래 눈 언덕은 입력창이 아래에 붙는 채팅·올리기 화면에선 뺀다

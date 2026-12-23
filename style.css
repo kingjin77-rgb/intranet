@@ -6,14 +6,17 @@
    ===================================================================== */
 :root {
   color-scheme: light;
-  --primary: #2457c5;
-  --primary-light: #3a6ee0;
+  --primary: #1b3a6b;
+  --primary-light: #2b5596;
   --primary-ink: #ffffff;
-  --accent: #f76707;
-  --bg: #f4f6fa;
+  --accent: #b8901f;
+  --gold: #c9a23a;
+  --gold-soft: #f6efd9;
+  --navy: #13294b;
+  --bg: #f3f5f9;
   --surface: #ffffff;
   --surface-2: #f8f9fc;
-  --soft: #edf2fd;
+  --soft: #eaf0f9;
   --text: #111827;
   --text-2: #374151;
   --text-muted: #5b6576;
@@ -34,7 +37,7 @@
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --primary: #5b8def; --primary-light: #7aa3f3; --accent: #ff8a3d;
+  --primary: #7fa6e8; --primary-light: #9bbaf0; --accent: #e0bd5c; --gold: #e0bd5c; --gold-soft: #2e2817; --navy: #0c1830;
   --bg: #0f1218; --surface: #171b23; --surface-2: #1d222c; --soft: #1f2a40;
   --text: #e8ebf1; --text-2: #c9cfda; --text-muted: #9aa3b2; --border: #2a303c; --border-strong: #3a4250;
   --ok: #51cf8a; --ok-bg: #12301f; --warn: #ffb35c; --warn-bg: #3a2810; --bad: #ff8080; --bad-bg: #3b1717;
@@ -1339,3 +1342,36 @@ a, button, .btn, label, select, summary, [role="button"] { touch-action: manipul
 .vis-person input { margin: 0; }
 .vis-person small { opacity: .6; }
 .vis-person.on { background: rgba(31,111,235,.12); border-color: var(--brand, #1f6feb); font-weight: 600; }
+
+
+/* =====================================================================
+   v7.7 업무 스킨: 네이비 + 골드 (법무법인 제이엘 로고 색)
+   메뉴는 네이비 바탕, 지금 있는 화면은 골드 줄로 표시한다
+   ===================================================================== */
+.topbar { background: var(--navy); border-color: rgba(201, 162, 58, .28); }
+.topbar .brand { color: #fff; }
+.topbar .brand small { color: var(--gold); opacity: .95; }
+.topbar .brand-logo.has-img { background: none; box-shadow: 0 0 0 1px rgba(201, 162, 58, .55); }
+.topbar .menu-btn, .topbar .side-toggle { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .18); color: #fff; }
+@media (min-width: 1024px) {
+  .topbar { border-right: 1px solid rgba(201, 162, 58, .28); }
+  .topbar nav a, .topbar nav button { color: #c9d3e6; }
+  .topbar nav a:hover, .topbar nav button:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+  .topbar nav a.on { background: rgba(201, 162, 58, .16); color: #f3dc96; }
+  .topbar nav a.on::before { background: var(--gold); }
+  .topbar .nav-sep { background: rgba(255, 255, 255, .12); }
+  .topbar .nav-foot { border-color: rgba(255, 255, 255, .12); }
+  .topbar .nav-foot #meBtn { color: #fff; }
+}
+.topbar nav .nav-cta, .topbar nav .nav-cta.on { background: linear-gradient(135deg, #d9b758, #b8901f); color: #1a1405; box-shadow: 0 4px 12px rgba(184, 144, 31, .3); }
+.topbar nav .nav-cta:hover { background: linear-gradient(135deg, #e6c86e, #c9a23a); color: #1a1405; }
+.tabbar a.on { color: var(--primary); }
+.tabbar a.on::after { content: ''; position: absolute; top: 0; left: 28%; right: 28%; height: 3px; border-radius: 0 0 3px 3px; background: var(--gold); }
+h1, .page-title { letter-spacing: -0.02em; }
+@media (min-width: 1024px) { .topbar nav a.nav-sub { color: #9fb0cc; } .topbar nav a.nav-sub:hover { color: #fff; } }
+svg.ic { width: 1.25em; height: 1.25em; display: block; margin: 0 auto; }
+.topbar nav a i, .topbar nav button i, .tabbar a i { display: grid; place-items: center; }
+.tabbar a i svg.ic { width: 24px; height: 24px; }
+.bell-quick, .topbar .menu-btn { display: inline-grid; place-items: center; }
+@media (min-width: 1024px) { .bell-quick, .topbar .menu-btn { display: none; } }
+@media (max-width: 1023px) { .topbar .bell-quick { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .18); color: #fff; } }
