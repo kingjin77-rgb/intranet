@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=7.9.0">
+<link rel="stylesheet" href="style.css?v=8.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=7.9.0"></script>
-<script src="app.js?v=7.9.0"></script>
-<script src="xmas.js?v=7.9.0"></script>
+<script src="config.js?v=8.0.0"></script>
+<script src="app.js?v=8.0.0"></script>
+<script src="xmas.js?v=8.0.0"></script>
 </head>
 <body>
 <main class="container">
@@ -37,7 +37,7 @@
   </form>
 
   <div class="card teams-only" hidden>
-    <h2>👥 팀</h2>
+    <h2>팀</h2>
     <p class="muted" style="margin:-4px 0 8px">팀으로 올린 문서·자료·사건·업무·공지·채팅방은 그 팀원과 관리자만 봅니다. 직원별 팀은 아래 직원 목록에서 바꿉니다.</p>
     <div id="teamList"></div>
     <div class="btn-row"><button class="btn ghost sm" type="button" id="teamAdd">＋ 팀 추가</button></div>
@@ -49,14 +49,14 @@
     <p class="muted" style="margin:-4px 0 10px">인트라넷 화면(웹·앱·확장프로그램)이 열려 있으면 1분마다 기록됩니다. 30초마다 자동으로 새로고침합니다.</p>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>이름</th><th>상태</th><th>마지막 접속</th><th>마지막 로그인</th><th>사용 기기</th><th>🔔 알림</th></tr></thead>
+        <thead><tr><th>이름</th><th>상태</th><th>마지막 접속</th><th>마지막 로그인</th><th>사용 기기</th><th>알림</th></tr></thead>
         <tbody id="statusRows"></tbody>
       </table>
     </div>
   </div>
 
   <div class="card">
-    <h2>👥 가입한 직원 <span class="count" id="memberCount"></span></h2>
+    <h2>가입한 직원 <span class="count" id="memberCount"></span></h2>
     <div class="table-wrap">
       <table>
         <thead><tr><th>이름</th><th>직함</th><th>부서</th><th class="teams-only" hidden>팀</th><th>이메일</th><th>권한</th><th>사용</th><th></th></tr></thead>
@@ -66,7 +66,7 @@
   </div>
 
   <div class="card">
-    <h2>✉️ 등록됐지만 아직 로그인 안 한 직원</h2>
+    <h2>등록됐지만 아직 로그인 안 한 직원</h2>
     <div class="table-wrap">
       <table>
         <thead><tr><th>이름</th><th>부서</th><th>이메일</th><th>권한</th><th></th></tr></thead>
@@ -76,7 +76,7 @@
     <div class="btn-row"><button class="btn ghost sm" id="copyInvite">초대 안내 문구 복사</button></div>
   </div>
   <div class="card v5-card" id="storage" hidden>
-    <h2>💾 저장공간 (무료 플랜 한도)</h2>
+    <h2>저장공간 (무료 플랜 한도)</h2>
     <div class="usage"><span>파일</span><div class="bar"><div id="fileBar"></div></div><b id="fileUse"></b></div>
     <div class="usage"><span>DB</span><div class="bar"><div id="dbBar"></div></div><b id="dbUse"></b></div>
     <p class="muted" style="margin-top:8px">80%를 넘으면 매일 아침 관리자에게 알림이 갑니다. 가득 차면 업로드가 막히니 큰 파일 정리나 유료 플랜(Pro, 월 $25 · 파일 100GB)을 검토하세요.</p>
@@ -90,14 +90,14 @@
   </div>
 
   <div class="card v5-card" id="backupCard" hidden>
-    <h2>📦 백업</h2>
+    <h2>백업</h2>
     <p class="muted">무료 플랜은 자동 백업이 없습니다. <b>한 달에 한 번</b> 아래 버튼으로 내려받아 회사 PC·클라우드에 보관하세요. (문서·사건·업무·일정·상담·입금·공지·근태 등 기록 전체 / 파일 원본과 1:1 채팅은 제외)</p>
     <div class="btn-row"><button class="btn" id="backupBtn">⬇ 전체 기록 백업 받기 (.json)</button></div>
     <p class="muted" id="backupInfo"></p>
   </div>
 
   <div class="card v5-card" id="logCard" hidden>
-    <h2>🧾 활동 기록 <span class="count" id="logCount"></span></h2>
+    <h2>활동 기록 <span class="count" id="logCount"></span></h2>
     <div class="filter-row">
       <select id="logFilter"><option value="">전체</option><option value="download">다운로드</option><option value="delete">삭제</option><option value="profile">권한·사용 변경</option><option value="offboard">퇴사 처리</option><option value="export">내보내기</option></select>
     </div>

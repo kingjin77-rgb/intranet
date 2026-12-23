@@ -1465,3 +1465,17 @@ table.ltr td.empty { text-align: center; padding: 32px 12px; color: var(--text-m
   table.ltr { font-size: 10.5pt; }
   table.ltr th, table.ltr td { border: 1px solid #999; padding: 5px 7px; }
 }
+
+/* ───────── v8.0 업무용 정리: 머리글 이모지 제거, 카카오톡 느낌 채팅 ───────── */
+.row-ic { display: inline-flex; color: var(--text-muted); }
+.row-ic svg.ic { width: 18px; height: 18px; }
+.card h2 { letter-spacing: -.01em; }
+.chat-msgs { background: #b9cde0; }
+.chat-msgs .msg-name { color: #3d4f61; }
+.chat-msgs .msg-meta { color: #55687b; }
+.chat-msgs .chat-day span { background: rgba(0, 0, 0, .12); color: #fff; }
+.chat-msgs .bubble { box-shadow: none; }
+.chat-msgs .msg.mine .bubble:not(.stk-bubble):not(.del) { background: #fee500; }
+:root[data-theme="dark"] .chat-msgs { background: #1b2433; }
+:root[data-theme="dark"] .chat-msgs .msg-name, :root[data-theme="dark"] .chat-msgs .msg-meta { color: var(--text-muted); }
+:root[data-theme="dark"] .chat-msgs .chat-day span { background: rgba(255, 255, 255, .1); }

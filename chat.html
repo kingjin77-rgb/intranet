@@ -12,19 +12,19 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=7.9.0">
+<link rel="stylesheet" href="style.css?v=8.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=7.9.0"></script>
-<script src="app.js?v=7.9.0"></script>
-<script src="xmas.js?v=7.9.0"></script>
-<script src="video.js?v=7.9.0"></script>
-<script src="stickers.js?v=7.9.0"></script>
+<script src="config.js?v=8.0.0"></script>
+<script src="app.js?v=8.0.0"></script>
+<script src="xmas.js?v=8.0.0"></script>
+<script src="video.js?v=8.0.0"></script>
+<script src="stickers.js?v=8.0.0"></script>
 </head>
 <body class="chat-page">
 <main class="chat-wrap" id="wrap">
   <aside class="chat-list">
     <div class="chat-list-head">
-      <b>💬 채팅</b>
+      <b>채팅</b>
       <button class="btn sm" id="newChatBtn">＋ 새 대화</button>
     </div>
     <input type="text" id="roomSearch" class="chat-search" placeholder="이름·방 이름 검색">
@@ -101,7 +101,7 @@
     wrap.hidden = true;
     const lock = document.createElement('div');
     lock.className = 'container chat-locked';
-    lock.innerHTML = `<div class="card"><h2>🔐 채팅이 잠겨 있습니다</h2><p class="muted">2단계 인증을 켠 계정입니다. OTP 앱의 6자리를 넣으면 열립니다.</p><button class="btn" type="button" id="unlockBtn">🔓 잠금 풀기</button></div>`;
+    lock.innerHTML = `<div class="card"><h2>채팅이 잠겨 있습니다</h2><p class="muted">2단계 인증을 켠 계정입니다. OTP 앱의 6자리를 넣으면 열립니다.</p><button class="btn" type="button" id="unlockBtn">🔓 잠금 풀기</button></div>`;
     wrap.before(lock);
     while (!(await new Promise(r => { lock.querySelector('#unlockBtn').onclick = () => App.unlockChat().then(r); }))) { /* 다시 누를 때까지 */ }
     lock.remove(); wrap.hidden = false; fit();
@@ -126,8 +126,8 @@
     return (membersOf[room.id] || []).map(m => m.user_id);
   }
   function roomName(room) {
-    if (room.kind === 'all') return '📢 전체';
-    if (room.kind === 'team') return `🔒 ${room.name || '팀'}방`;
+    if (room.kind === 'all') return '전체';
+    if (room.kind === 'team') return `${room.name || '팀'}방`;
     if (room.kind === 'dm') {
       const other = audience(room).find(u => u !== me.id);
       return other ? nameOf(other) : '(나간 대화)';

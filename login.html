@@ -14,19 +14,19 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=7.9.0">
+<link rel="stylesheet" href="style.css?v=8.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=7.9.0"></script>
-<script src="app.js?v=7.9.0"></script>
-<script src="xmas.js?v=7.9.0"></script>
+<script src="config.js?v=8.0.0"></script>
+<script src="app.js?v=8.0.0"></script>
+<script src="xmas.js?v=8.0.0"></script>
 </head>
 <body>
 <main class="center-wrap">
   <div class="card login-card">
     <div class="login-brand"><img src="icons/logo.svg" alt="" class="login-logo"><div><div class="page-title" id="company"></div><div class="muted">인트라넷</div></div></div>
     <div class="tabs" id="loginTabs" style="margin:12px 0 0">
-      <button class="tab active" type="button" data-tab="pw">🔑 비밀번호</button>
-      <button class="tab" type="button" data-tab="code">✉️ 이메일 코드</button>
+      <button class="tab active" type="button" data-tab="pw">비밀번호</button>
+      <button class="tab" type="button" data-tab="code">이메일 코드</button>
     </div>
 
     <form id="pwForm">
@@ -35,7 +35,7 @@
       <label for="pw">비밀번호</label>
       <input type="password" id="pw" required autocomplete="current-password">
       <div class="btn-row"><button class="btn" type="submit" style="width:100%">로그인</button></div>
-      <p class="muted" style="margin-top:10px">처음이거나 비밀번호를 잊었다면 <a href="#" id="toCode">✉️ 이메일 코드</a>로 로그인한 뒤 비밀번호를 정하세요.</p>
+      <p class="muted" style="margin-top:10px">처음이거나 비밀번호를 잊었다면 <a href="#" id="toCode">이메일 코드</a>로 로그인한 뒤 비밀번호를 정하세요.</p>
     </form>
 
     <form id="emailForm" hidden>
@@ -55,7 +55,7 @@
       </div>
       <p class="notice">카카오톡 안에서 열었다면 메일 링크 대신 <b>코드 입력</b>을 사용하세요. (카톡 브라우저와 메일앱은 로그인이 공유되지 않습니다)</p>
     </form>
-    <p class="muted" style="margin-top:14px;text-align:center"><a href="install.html"><b>📲 휴대폰 앱 설치</b></a> · <a href="help.html">💻 PC 설치 방법</a></p>
+    <p class="muted" style="margin-top:14px;text-align:center"><a href="install.html"><b>휴대폰 앱 설치</b></a> · <a href="help.html">PC 설치 방법</a></p>
   </div>
 </main>
 <script>

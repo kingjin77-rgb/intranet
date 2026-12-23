@@ -14,11 +14,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=7.9.0">
+<link rel="stylesheet" href="style.css?v=8.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=7.9.0"></script>
-<script src="app.js?v=7.9.0"></script>
-<script src="xmas.js?v=7.9.0"></script>
+<script src="config.js?v=8.0.0"></script>
+<script src="app.js?v=8.0.0"></script>
+<script src="xmas.js?v=8.0.0"></script>
 </head>
 <body>
 <main class="container">
@@ -116,7 +116,7 @@
         <div class="meta">
           ${x.case_name ? `<span>⚖️ ${esc(x.case_name)}</span>` : ''}
           <span>${esc(x.uploader_name)} · ${fmtDate(x.created_at)}</span>
-          <span>👀 열람 ${x.view_count}/${memberCount}명</span>
+          <span>열람 ${x.view_count}/${memberCount}명</span>
           <span>💬 ${x.comment_count}</span>
         </div>
         ${(stepsOf[x.id] || []).length ? `<div class="step-chips">${stepsOf[x.id].map(r => `<span class="step-chip ${r.state}${r.approver_id === me.id ? ' me' : ''}"
@@ -138,7 +138,7 @@
     const opts = App.teamChoices(me);
     if (!teams || !opts.length) return;
     const tf = document.getElementById('teamFilter');
-    tf.innerHTML = '<option value="">전체 범위</option><option value="public">🌐 전체 공개만</option>' + opts.map(t => `<option value="${esc(t.id)}">🔒 ${esc(t.name)}</option>`).join('');
+    tf.innerHTML = '<option value="">전체 범위</option><option value="public">전체 공개만</option>' + opts.map(t => `<option value="${esc(t.id)}">🔒 ${esc(t.name)}</option>`).join('');
     tf.hidden = false;
     tf.onchange = render;
     render();

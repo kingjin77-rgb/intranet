@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=7.9.0">
+<link rel="stylesheet" href="style.css?v=8.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=7.9.0"></script>
-<script src="app.js?v=7.9.0"></script>
-<script src="xmas.js?v=7.9.0"></script>
+<script src="config.js?v=8.0.0"></script>
+<script src="app.js?v=8.0.0"></script>
+<script src="xmas.js?v=8.0.0"></script>
 </head>
 <body>
 <main class="container">
@@ -55,15 +55,15 @@
   <div class="detail-grid">
     <div>
       <div class="card">
-        <h2>📄 문서·양식 <span class="count" id="docCount"></span></h2>
+        <h2>문서·양식 <span class="count" id="docCount"></span></h2>
         <div class="doc-list" id="docs"></div>
       </div>
       <div class="card" id="taskCard" hidden>
-        <h2>📌 이 사건의 할 일 <span class="count" id="taskCount"></span></h2>
+        <h2>이 사건의 할 일 <span class="count" id="taskCount"></span></h2>
         <ul class="home-list" id="caseTasks"></ul>
       </div>
       <div class="card">
-        <h2>🕒 사건 타임라인 <span class="count" id="tlCount"></span></h2>
+        <h2>사건 타임라인 <span class="count" id="tlCount"></span></h2>
         <p class="muted" style="margin:-4px 0 8px">이 사건의 문서·컨펌·코멘트·일정·업무·입금·상담을 시간순으로 모았습니다.</p>
         <ul class="timeline" id="timeline"><li class="muted">불러오는 중…</li></ul>
         <button class="btn ghost sm" id="tlMore" hidden>더 보기</button>
@@ -71,13 +71,13 @@
     </div>
     <div>
       <div class="card" id="courtCard">
-        <h2>⚖️ 대법원 사건검색</h2>
+        <h2>대법원 사건검색</h2>
         <p class="muted" style="margin-bottom:10px">대법원 "나의 사건검색"은 법원·사건번호·당사자명을 넣어야 합니다. 아래 버튼으로 복사해서 붙여넣으세요.</p>
         <div class="copy-rows" id="courtRows"></div>
         <div class="btn-row"><a class="btn sm" href="https://www.scourt.go.kr/portal/information/events/search/search.jsp" target="_blank" rel="noopener">대법원 나의 사건검색 열기 ↗</a></div>
       </div>
       <div class="card" id="financeCard" hidden>
-        <h2>💵 수임료 · 입금</h2>
+        <h2>수임료 · 입금</h2>
         <div class="money">
           <div><span>계약 금액</span><b id="fFee">-</b></div>
           <div><span>입금 합계</span><b id="fPaid">-</b></div>
@@ -98,12 +98,12 @@
         </form>
       </div>
       <div class="card" id="costCard">
-        <h2>💰 비용 (컨펌완료 지급품의)</h2>
+        <h2>비용 (컨펌완료 지급품의)</h2>
         <div class="stat" id="cost">-</div>
         <p class="muted" id="costNote"></p>
       </div>
       <div class="card">
-        <h2>📅 다가오는 일정</h2>
+        <h2>다가오는 일정</h2>
         <ul class="people" id="events"></ul>
       </div>
     </div>
