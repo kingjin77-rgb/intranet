@@ -6,7 +6,7 @@
   const sb = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
 
   // 배포할 때마다 version.json 과 함께 올린다. 다르면 "새 버전" 안내를 띄운다.
-  const APP_VERSION = '7.5.0';
+  const APP_VERSION = '7.6.0';
 
   const STATUS_LABEL = { pending: '컨펌중', approved: '컨펌완료', rejected: '반려', none: '공유' };
 
@@ -394,24 +394,46 @@
     return me && me.role === 'admin' ? _teams : _teams.filter(t => me && t.id === me.team_id);
   }
   // [🌐 전체 공개 | 🔒 ○○팀만] 고르는 칸. 015 전이거나 고를 팀이 없으면 숨김. get() 은 undefined(=보내지 않음) / null / 팀 id
-  async function visPicker(el, { value = null, label = '공개 범위', allLabel = '🌐 전체 공개', teamWord = '만' } = {}) {
+  // people: true 면 "👤 지정한 사람만" 도 고를 수 있다 (v7.6, 문서 전용). viewers() 가 고른 사람 id 배열(없으면 null)
+  async function visPicker(el, { value = null, label = '공개 범위', allLabel = '🌐 전체 공개', teamWord = '만', people = false, viewers = null } = {}) {
     const teams = await loadTeams();
     const me = myProfile;
     const opts = teamChoices(me);
-    if (!el) return { get: () => undefined };
-    if (!teams || !opts.length) { el.hidden = true; el.innerHTML = ''; return { get: () => (teams ? null : undefined), set() {} }; }
+    if (!el) return { get: () => undefined, viewers: () => null };
+    if (!teams || (!opts.length && !people)) { el.hidden = true; el.innerHTML = ''; return { get: () => (teams ? null : undefined), set() {}, viewers: () => null }; }
     let cur = value && (opts.some(t => t.id === value) || (me && me.role === 'admin')) ? value : null;
+    const picked = new Set(viewers || []);
+    let who = people && picked.size > 0;
+    let members = null;
+    if (people) { try { members = (await loadMembers()).filter(m => !me || m.id !== me.id); } catch { members = []; } }
     const paint = () => {
       el.hidden = false;
       el.innerHTML = `<span class="vis-label">${esc(label)}</span><div class="seg vis-seg">
-        <button type="button" data-team=""${cur ? '' : ' class="on"'}>${allLabel}</button>
-        ${opts.map(t => `<button type="button" data-team="${esc(t.id)}"${cur === t.id ? ' class="on"' : ''}>🔒 ${esc(t.name)}${teamWord}</button>`).join('')}</div>
-        <span class="vis-hint muted">${cur ? `${esc(teamName(cur))}과 관리자(대표·변호사님)만 볼 수 있습니다` : '모든 직원이 볼 수 있습니다'}</span>`;
+        <button type="button" data-team=""${cur || who ? '' : ' class="on"'}>${allLabel}</button>
+        ${opts.map(t => `<button type="button" data-team="${esc(t.id)}"${!who && cur === t.id ? ' class="on"' : ''}>🔒 ${esc(t.name)}${teamWord}</button>`).join('')}
+        ${people ? `<button type="button" data-who="1"${who ? ' class="on"' : ''}>👤 지정한 사람만</button>` : ''}</div>
+        ${who ? `<div class="vis-people">${members.map(m => `<label class="vis-person${picked.has(m.id) ? ' on' : ''}"><input type="checkbox" value="${m.id}"${picked.has(m.id) ? ' checked' : ''}> ${esc(m.name)}${m.dept ? ` <small>${esc(m.dept)}</small>` : ''}</label>`).join('')}</div>` : ''}
+        <span class="vis-hint muted">${who ? (picked.size ? `나 + 고른 ${picked.size}명 + 이 문서 컨펌자 + 관리자(대표님)만 볼 수 있습니다. 다른 직원에겐 목록·알림·파일 모두 안 보입니다` : '볼 사람을 한 명 이상 골라 주세요')
+          : cur ? `${esc(teamName(cur))}과 관리자(대표·변호사님)만 볼 수 있습니다` : '모든 직원이 볼 수 있습니다'}</span>`;
     };
     paint();
-    el.onclick = (e) => { const b = e.target.closest('[data-team]'); if (!b) return; cur = b.dataset.team || null; paint(); };
-    return { get: () => cur, set: (v) => { cur = v || null; paint(); } };
+    el.onclick = (e) => {
+      const b = e.target.closest('[data-team], [data-who]'); if (!b) return;
+      if (b.dataset.who) { who = true; cur = null; } else { who = false; cur = b.dataset.team || null; }
+      paint();
+    };
+    el.onchange = (e) => {
+      const c = e.target.closest('.vis-people input'); if (!c) return;
+      c.checked ? picked.add(c.value) : picked.delete(c.value);
+      c.parentElement.classList.toggle('on', c.checked);
+      const h = el.querySelector('.vis-hint'); if (h) h.textContent = picked.size ? `나 + 고른 ${picked.size}명 + 이 문서 컨펌자 + 관리자(대표님)만 볼 수 있습니다. 다른 직원에겐 목록·알림·파일 모두 안 보입니다` : '볼 사람을 한 명 이상 골라 주세요';
+    };
+    return { get: () => (who ? null : cur), set: (v) => { cur = v || null; who = false; paint(); },
+      viewers: () => (who ? [...picked] : null), needsPeople: () => who && !picked.size };
   }
+  // 문서 공개 범위 배지: 지정한 사람만 > 팀 > (전체 공개는 표시 없음)
+  const accessBadge = (d) => (d && d.viewers && d.viewers.length
+    ? `<span class="badge team-badge" title="지정한 ${d.viewers.length}명과 올린 사람·컨펌자·관리자만 볼 수 있습니다">👤 지정 ${d.viewers.length}명</span>` : teamBadge(d && d.team_id));
 
   // =====================================================================
   // 안내 띠: 알림이 안 되는 앱 안 브라우저만
@@ -1343,5 +1365,5 @@
     (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
   }
 
-  window.App = { tipBars, browserKind, loadTeams, teamName, teamBadge, teamChoices, visPicker, me: () => myProfile, unlockChat, isHtml, loadHtmlText, htmlFrame, openInbox: () => myProfile && openInbox(myProfile), alertState, hasV64, openProfile: () => myProfile && openProfileDialog(myProfile), honor, avatar, avColor, people, remember, signAvatars, sendMail, setTheme, hasV6, V6_NOTICE_TEXT, saveFile, dueBadge, hasV5, V5_NOTICE, logActivity, attachMention, hasV4, V4_NOTICE, refreshChatBadge: () => refreshChat(), snapshotFile, uploadFile, sb, cfg, configured, esc, fmtDate, fmtSize, statusBadge, toast, errMsg, copyText, pageUrl, requireAuth, loadMembers, loadScript, fileIcon, setBadge, hasV2, V2_NOTICE, hasV3, V3_NOTICE, TASK_STATUS, CONSULT_STATUS, ymdLocal, ddayDate, loadCases, EVENT_KIND, fmtWon, dday, openPasswordDialog, STATUS_LABEL };
+  window.App = { accessBadge, tipBars, browserKind, loadTeams, teamName, teamBadge, teamChoices, visPicker, me: () => myProfile, unlockChat, isHtml, loadHtmlText, htmlFrame, openInbox: () => myProfile && openInbox(myProfile), alertState, hasV64, openProfile: () => myProfile && openProfileDialog(myProfile), honor, avatar, avColor, people, remember, signAvatars, sendMail, setTheme, hasV6, V6_NOTICE_TEXT, saveFile, dueBadge, hasV5, V5_NOTICE, logActivity, attachMention, hasV4, V4_NOTICE, refreshChatBadge: () => refreshChat(), snapshotFile, uploadFile, sb, cfg, configured, esc, fmtDate, fmtSize, statusBadge, toast, errMsg, copyText, pageUrl, requireAuth, loadMembers, loadScript, fileIcon, setBadge, hasV2, V2_NOTICE, hasV3, V3_NOTICE, TASK_STATUS, CONSULT_STATUS, ymdLocal, ddayDate, loadCases, EVENT_KIND, fmtWon, dday, openPasswordDialog, STATUS_LABEL };
 })();
