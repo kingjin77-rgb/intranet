@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=7.7.0">
+<link rel="stylesheet" href="style.css?v=7.8.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=7.7.0"></script>
-<script src="app.js?v=7.7.0"></script>
-<script src="xmas.js?v=7.7.0"></script>
+<script src="config.js?v=7.8.0"></script>
+<script src="app.js?v=7.8.0"></script>
+<script src="xmas.js?v=7.8.0"></script>
 </head>
 <body>
 <main class="container">
@@ -80,6 +80,13 @@
     <div class="usage"><span>파일</span><div class="bar"><div id="fileBar"></div></div><b id="fileUse"></b></div>
     <div class="usage"><span>DB</span><div class="bar"><div id="dbBar"></div></div><b id="dbUse"></b></div>
     <p class="muted" style="margin-top:8px">80%를 넘으면 매일 아침 관리자에게 알림이 갑니다. 가득 차면 업로드가 막히니 큰 파일 정리나 유료 플랜(Pro, 월 $25 · 파일 100GB)을 검토하세요.</p>
+  </div>
+
+  <div class="card" id="aiCard" hidden>
+    <h2>AI·API 키</h2>
+    <p class="muted">AI 도우미가 쓰는 키입니다. 한 번 넣으면 서버에만 저장되고, 넣은 뒤에는 누구도 다시 볼 수 없습니다(끝 4글자만 표시). 비워서 저장하면 지워집니다.</p>
+    <div id="aiKeys"></div>
+    <p class="muted">공시(DART)·건축물대장 키는 이미 서버에 등록돼 있습니다. 웹 검색은 따로 키가 필요 없습니다.</p>
   </div>
 
   <div class="card v5-card" id="backupCard" hidden>
@@ -256,6 +263,38 @@
   }
   loadStatus();
   setInterval(() => { if (!document.hidden) loadStatus(); }, 30000);
+
+
+  // ----- AI·API 키 (017 실행 후) -----
+  const AI_KEYS = [
+    ['ANTHROPIC_API_KEY', 'Anthropic API 키 (필수)', 'console.anthropic.com 에서 발급한 sk-ant-… 키', 'password'],
+    ['LAW_OC', '국가법령정보 아이디 (선택)', 'open.law.go.kr 에서 신청한 OC 값. 없으면 웹 검색으로 법령을 찾습니다', 'text'],
+    ['DATA_GO_KR_KEY', '공공데이터포털 키 (선택)', '비워 두면 건축물대장 키를 함께 씁니다. 실거래가·청약 API 는 포털에서 활용신청이 필요합니다', 'password'],
+    ['DAILY_LIMIT', '사람마다 하루 질문 횟수', '비워 두면 20회', 'number'],
+  ];
+  async function loadAiKeys() {
+    const { data, error } = await sb.rpc('ai_key_status');
+    if (error) return;
+    document.getElementById('aiCard').hidden = false;
+    const set = Object.fromEntries((data || []).map(r => [r.name, r]));
+    document.getElementById('aiKeys').innerHTML = AI_KEYS.map(([k, label, help, type]) => `
+      <div class="ai-key" data-key="${k}">
+        <label for="ai_${k}">${label} ${set[k] ? `<span class="badge ok">등록됨 ${esc(set[k].hint)}</span>` : '<span class="badge">없음</span>'}</label>
+        <div style="display:flex;gap:8px"><input type="${type}" id="ai_${k}" autocomplete="off" placeholder="${set[k] ? '바꾸려면 새 값을 넣으세요' : esc(help)}" style="flex:1;min-width:0"><button class="btn" type="button">저장</button></div>
+        <p class="muted" style="margin-top:4px">${esc(help)}</p>
+      </div>`).join('');
+  }
+  document.getElementById('aiKeys').onclick = async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const row = b.closest('.ai-key'), k = row.dataset.key, v = row.querySelector('input').value.trim();
+    if (!v && !confirm('값을 비워 저장하면 등록된 키가 지워집니다. 지울까요?')) return;
+    b.disabled = true;
+    const { error } = await sb.rpc('ai_set_key', { p_name: k, p_value: v });
+    b.disabled = false;
+    if (error) return toast(errMsg(error), true);
+    toast(v ? '저장했습니다' : '지웠습니다'); loadAiKeys();
+  };
+  loadAiKeys();
 
   // ----- 안전·운영 (008 실행 후) -----
   const ACTION = { download: '⬇ 다운로드', delete: '🗑 삭제', profile: '👤 권한 변경', offboard: '🚪 퇴사 처리', export: '📤 내보내기', open_file: '📂 파일 열기' };
