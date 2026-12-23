@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=8.1.0">
+<link rel="stylesheet" href="style.css?v=8.1.1">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=8.1.0"></script>
-<script src="app.js?v=8.1.0"></script>
-<script src="xmas.js?v=8.1.0"></script>
+<script src="config.js?v=8.1.1"></script>
+<script src="app.js?v=8.1.1"></script>
+<script src="xmas.js?v=8.1.1"></script>
 </head>
 <body>
 <main class="container ai-page">
@@ -378,7 +378,7 @@
     } catch { status = null; }
     const n = $('notice');
     if (!status) n.innerHTML = '<div class="card ai-warn">AI 서버에 연결하지 못했습니다. 잠시 뒤 새로고침해 주세요.</div>';
-    else if (!status.ready) n.innerHTML = `<div class="card ai-warn"><b>AI 키가 아직 등록되지 않았습니다.</b> ${me.role === 'admin' ? '<a href="admin.html#aiCard">직원관리 → AI·API 키</a>에서 한 번만 넣으면 바로 쓸 수 있습니다.' : '관리자에게 등록을 요청해 주세요.'}</div>`;
+    else if (!status.ready) n.innerHTML = `<div class="card ai-warn"><b>회사 AI 키가 아직 등록되지 않았습니다.</b> ${me.role === 'admin' ? '회사 키 하나를 <a href="admin.html#aiCard">직원관리 → AI·API 키</a>에 한 번만 넣으면 전 직원이 바로 씁니다. 직원 개인 키는 필요 없습니다.' : '관리자가 회사 키를 한 번 등록하면 모두 쓸 수 있습니다. 개인 키는 필요 없으니 그대로 기다려 주세요.'}</div>`;
     else {
       const t = status.tools, on = [['웹 검색', t.web], ['법령정보', t.law], ['공시·건축물대장', t.dart], ['실거래가·청약', t.data]];
       n.innerHTML = `<p class="muted ai-tools">연결된 자료: ${on.map(([l, v]) => `<span class="${v ? 'ok' : 'off'}">${l}${v ? '' : '(미연결)'}</span>`).join(' · ')}</p>`;
