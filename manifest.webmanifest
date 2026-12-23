@@ -70,5 +70,14 @@
         }
       ]
     }
-  ]
+  ],
+  "share_target": {
+    "action": "./library.html",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "link"
+    }
+  }
 }
