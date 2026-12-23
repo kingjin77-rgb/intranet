@@ -1,7 +1,8 @@
 // 홈 화면 앱용 서비스워커.
-// 이 사이트의 파일(html/css/js/아이콘)만 "네트워크 우선, 끊기면 캐시"로 처리한다.
+// v7.5: 이 사이트의 파일은 "캐시 먼저 바로 보여주고, 뒤에서 새것으로 갱신" (두 번째부터 즉시 열림)
+//   version.json 만 항상 네트워크 — 새 버전이 나오면 app.js 가 캐시를 비우고 자동 새로고침한다.
 // Supabase(로그인·데이터·파일)와 CDN 요청은 건드리지 않는다.
-const CACHE = 'intranet-v7.4.0';
+const CACHE = 'intranet-v7.5.0';
 const SHELL = [
   './', './index.html', './doc.html', './upload.html', './login.html', './admin.html',
   './cases.html', './case.html', './calendar.html', './help.html',
@@ -24,19 +25,16 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
-  e.respondWith(
-    fetch(req)
-      .then(res => {
-        if (res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE).then(c => c.put(req, copy));
-        }
-        return res;
-      })
-      // 쿼리(?id=...)가 달라도 같은 페이지 껍데기를 돌려준다
-      .catch(() => caches.match(req, { ignoreSearch: true }))
-  );
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== location.origin) return;
+  if (url.pathname.endsWith('/version.json')) return;   // 버전 확인은 늘 네트워크
+  e.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const hit = await cache.match(req) || (req.mode === 'navigate' ? await cache.match(req, { ignoreSearch: true }) : null);
+    const net = fetch(req).then(res => { if (res.ok) cache.put(req, res.clone()); return res; });
+    if (hit) { e.waitUntil(net.catch(() => {})); return hit; }
+    try { return await net; } catch { return (await caches.match(req, { ignoreSearch: true })) || Response.error(); }
+  })());
 });
 
 // ----- 휴대폰 푸시 알림 (send-push 함수가 보냄) -----

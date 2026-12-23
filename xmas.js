@@ -61,11 +61,12 @@
     document.body.appendChild(canvas);
     const g = canvas.getContext('2d');
     const small = innerWidth < 700;
-    const N = small ? 70 : 160;
+    const N = small ? 36 : 140;
+    const FRAME = small ? 42 : 33;   // 휴대폰 24fps, PC 30fps
     const speed = reduce ? 0.45 : 1;   // '애니메이션 줄이기'가 켜진 PC도 눈은 보이게, 대신 천천히
     let W, H, flakes;
     const fit = () => {
-      const r = Math.min(devicePixelRatio || 1, 2);
+      const r = small ? 1 : Math.min(devicePixelRatio || 1, 2);   // 휴대폰은 1배 해상도로 그려 부담 1/4
       W = innerWidth; H = innerHeight;
       canvas.width = W * r; canvas.height = H * r;
       canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
@@ -73,18 +74,42 @@
     };
     fit();
     addEventListener('resize', fit);
-    // 동그란 눈송이 + 큰 ❄ 결정 섞어서. 흰 바탕 위에서도 보이게 하늘색 테두리
+    // v7.5 속도: 눈송이 모양(그림자 포함)을 미리 한 번만 그려 두고, 매 프레임엔 붙여넣기만 한다
+    //   (예전엔 매 프레임 눈송이마다 그림자 효과를 계산해서 휴대폰이 버벅였다)
+    const sprite = (star, R) => {
+      const pad = 6, S = Math.ceil(R * 2 + pad * 2), c = document.createElement('canvas');
+      c.width = c.height = S; const x = c.getContext('2d'); x.translate(S / 2, S / 2);
+      if (star) {
+        x.strokeStyle = '#ffffff'; x.lineWidth = 2.2; x.lineCap = 'round';
+        x.shadowColor = 'rgba(40,90,160,.9)'; x.shadowBlur = 3;
+        for (let i = 0; i < 6; i++) {
+          x.rotate(Math.PI / 3);
+          x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -R);
+          x.moveTo(0, -R * 0.55); x.lineTo(-R * 0.28, -R * 0.8);
+          x.moveTo(0, -R * 0.55); x.lineTo(R * 0.28, -R * 0.8);
+          x.stroke();
+        }
+      } else {
+        x.beginPath(); x.arc(0, 0, R, 0, Math.PI * 2);
+        x.fillStyle = '#ffffff'; x.shadowColor = 'rgba(40,90,160,.85)'; x.shadowBlur = 4; x.fill();
+        x.shadowBlur = 0; x.lineWidth = 0.8; x.strokeStyle = 'rgba(90,140,200,.55)'; x.stroke();
+      }
+      return c;
+    };
+    const DOTS = [2.4, 3.4, 4.6, 5.8].map(r => sprite(false, r));
+    const STARS = [10, 14, 18].map(r => sprite(true, r));
     const make = (top) => {
       const star = Math.random() < 0.22;
-      return { x: Math.random() * W, y: top ? -20 : Math.random() * H, star,
-        r: star ? 9 + Math.random() * 10 : 2.2 + Math.random() * 3.6,
-        v: (0.5 + Math.random() * 1.2) * speed, s: Math.random() * Math.PI * 2, rot: Math.random() * 6, a: 0.75 + Math.random() * 0.25 };
+      const img = star ? STARS[Math.random() * STARS.length | 0] : DOTS[Math.random() * DOTS.length | 0];
+      return { x: Math.random() * W, y: top ? -20 : Math.random() * H, star, img, h: img.width / 2,
+        v: (0.5 + Math.random() * 1.2) * speed * (FRAME / 33), s: Math.random() * Math.PI * 2, rot: Math.random() * 6, a: 0.75 + Math.random() * 0.25 };
     };
     flakes = Array.from({ length: N }, () => make(false));
     let last = 0;
     const tick = (t) => {
+      if (document.hidden) { raf = 0; return; }   // 안 보일 땐 완전히 멈춤 (다시 보이면 이어서)
       raf = requestAnimationFrame(tick);
-      if (document.hidden || t - last < 33) return;   // 30fps 면 충분, 안 보일 땐 쉼
+      if (t - last < FRAME) return;
       last = t;
       g.clearRect(0, 0, W, H);
       for (const f of flakes) {
@@ -92,27 +117,12 @@
         if (f.y > H + 20) Object.assign(f, make(true));
         g.globalAlpha = f.a;
         if (f.star) {
-          g.save(); g.translate(f.x, f.y); g.rotate(f.rot);
-          g.strokeStyle = '#ffffff'; g.lineWidth = 2.2; g.lineCap = 'round';
-          g.shadowColor = 'rgba(40,90,160,.9)'; g.shadowBlur = 3;
-          for (let i = 0; i < 6; i++) {
-            g.rotate(Math.PI / 3);
-            g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -f.r);
-            g.moveTo(0, -f.r * 0.55); g.lineTo(-f.r * 0.28, -f.r * 0.8);
-            g.moveTo(0, -f.r * 0.55); g.lineTo(f.r * 0.28, -f.r * 0.8);
-            g.stroke();
-          }
-          g.restore();
-        } else {
-          g.beginPath(); g.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-          g.fillStyle = '#ffffff';
-          g.shadowColor = 'rgba(40,90,160,.85)'; g.shadowBlur = 4;
-          g.fill();
-          g.lineWidth = 0.8; g.strokeStyle = 'rgba(90,140,200,.55)'; g.stroke();
-        }
+          g.save(); g.translate(f.x, f.y); g.rotate(f.rot); g.drawImage(f.img, -f.h, -f.h); g.restore();
+        } else g.drawImage(f.img, f.x - f.h, f.y - f.h);
       }
       g.globalAlpha = 1;
     };
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && canvas && !raf) raf = requestAnimationFrame(tick); });
     raf = requestAnimationFrame(tick);
   }
 
