@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>AI 도우미 · 사내 인트라넷</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#13294b">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="인트라넷">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="style.css?v=7.8.0">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
+<script src="config.js?v=7.8.0"></script>
+<script src="app.js?v=7.8.0"></script>
+<script src="xmas.js?v=7.8.0"></script>
+</head>
+<body>
+<main class="container ai-page">
+  <div class="ai-head">
+    <div style="flex:1;min-width:0">
+      <div class="page-title">법률 실무 도우미 <span class="ai-beta">테스트용 (베타)</span></div>
+      <p class="muted">조문 찾기, 입예협 답변·공문 초안, 세무·등기 질문, 문서 분석을 돕습니다. 답은 <b>참고용 초안</b>이며 최종 판단은 담당 변호사님이 합니다.</p>
+    </div>
+    <button class="btn ghost" id="histBtn" type="button">대화 기록</button>
+    <button class="btn" id="newBtn" type="button">＋ 새 대화</button>
+  </div>
+  <div id="notice"></div>
+
+  <div class="ai-wrap">
+    <aside class="ai-side card" id="side" hidden>
+      <h2>대화 기록</h2>
+      <div id="chatList" class="ai-list"><div class="empty">불러오는 중…</div></div>
+    </aside>
+
+    <section class="ai-main">
+      <div class="ai-modes" id="modes"></div>
+      <div class="ai-msgs" id="msgs"></div>
+      <form class="ai-form card" id="form">
+        <div class="ai-files" id="files"></div>
+        <textarea id="q" rows="2" maxlength="20000" placeholder="질문을 적어 주세요"></textarea>
+        <div class="ai-form-row">
+          <label class="btn ghost ai-attach" for="file">문서 붙이기</label>
+          <input type="file" id="file" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.md,.csv,.hwp,.hwpx,.doc,.docx">
+          <span class="muted ai-meta" id="meta"></span>
+          <button class="btn" type="submit" id="send">보내기</button>
+        </div>
+      </form>
+    </section>
+  </div>
+</main>
+<script>
+(async () => {
+  const { sb, esc, toast, errMsg } = App;
+  const cfg = window.INTRANET_CONFIG;
+  const me = await App.requireAuth();
+  const $ = (id) => document.getElementById(id);
+
+  // ───────────── 조절판 ─────────────
+  /** 붙이는 문서 한 개 최대 크기 (서버와 같게) */
+  const MAX_FILE_MB = 20;
+  /** 한 번에 붙이는 문서 수 */
+  const MAX_FILES = 5;
+  /** 검토 요청으로 채팅에 보낼 때 AI 초안 최대 글자 수 */
+  const REVIEW_CHARS = 3000;
+  // ─────────────────────────────────
+
+  // 종류: [키, 이름, 안내 문구, 예시 질문들]
+  const MODES = [
+    ['law', '법률', '정비사업·주택·집합건물 등 법률 질문과 조문 찾기', ['주택법상 사용검사 전 사전방문 절차를 조문과 함께 알려줘', '도시정비법 관리처분계획 인가 뒤 절차를 순서대로 정리해줘']],
+    ['tax', '세무', '취득세·양도세·재산세·종부세·부가세, 조합·정비사업 세무', ['분양권 취득 후 잔금 때 취득세는 어떻게 계산해?', '조합원 입주권 양도 시 양도소득세 비과세 요건을 정리해줘']],
+    ['registry', '등기', '보존·이전등기, 집단 등기, 근저당, 필요 서류와 비용', ['신축 아파트 소유권이전등기에 필요한 서류를 표로 정리해줘', '이전고시 전에는 왜 등기가 안 되는지 입주민용으로 설명해줘']],
+    ['qna', '입예협 답변', '입주예정자협의회 질문에 보낼 답변 초안', ['입주가 3개월 늦어지면 지체상금을 받을 수 있나요?', '시공사가 마감재를 바꿨는데 입예협이 요구할 수 있는 것은?']],
+    ['letter', '공문 초안', '입예협·조합·시공사·지자체에 보낼 공문 초안', ['시공사에 사전점검 일정과 하자 보수 계획을 요청하는 공문 초안', '구청에 사용검사 진행 상황 질의 공문 초안']],
+    ['bunyang', '분양공고문 분석', '입주자모집공고 PDF 를 붙이면 독소조항과 요구안을 정리합니다', []],
+    ['danji', '단지분석', '공고문·마감재 리스트·옵션표를 붙이면 단지분석 보고서를 만듭니다', []],
+    ['doc', '문서 검토', '계약서·공문·회의록 등을 붙이면 쟁점과 위험 요소를 정리합니다', []],
+  ];
+  const NEEDS_FILE = ['bunyang', 'danji', 'doc'];
+  const modeName = (k) => (MODES.find(m => m[0] === k) || MODES[0])[1];
+
+  let mode = 'law', chat = null, chats = [], pending = [], busy = false, status = null, canConfirm = false;
+
+  // ---------- 글 꾸미기(마크다운) : 먼저 전부 글자로 바꾼 뒤 꾸민다 ----------
+  function inline(s) {
+    return s.replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+      .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener noreferrer">$2</a>');
+  }
+  function md(text) {
+    const lines = esc(text || '').split('\n');
+    let out = '', i = 0, list = null;
+    const closeList = () => { if (list) { out += `</${list}>`; list = null; } };
+    while (i < lines.length) {
+      const l = lines[i];
+      if (/^\s*\|.*\|\s*$/.test(l) && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] || '')) {   // 표
+        closeList();
+        const row = (r) => r.trim().replace(/^\||\|$/g, '').split('|').map(c => inline(c.trim()));
+        out += '<div class="ai-table"><table><thead><tr>' + row(l).map(c => `<th>${c}</th>`).join('') + '</tr></thead><tbody>';
+        i += 2;
+        while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) { out += '<tr>' + row(lines[i]).map(c => `<td>${c}</td>`).join('') + '</tr>'; i++; }
+        out += '</tbody></table></div>';
+        continue;
+      }
+      const h = l.match(/^(#{1,4})\s+(.*)$/);
+      const ul = l.match(/^\s*[-*]\s+(.*)$/), ol = l.match(/^\s*\d+[.)]\s+(.*)$/);
+      if (h) { closeList(); out += `<h${Math.min(h[1].length + 2, 5)}>${inline(h[2])}</h${Math.min(h[1].length + 2, 5)}>`; }
+      else if (ul || ol) { const t = ul ? 'ul' : 'ol'; if (list !== t) { closeList(); out += `<${t}>`; list = t; } out += `<li>${inline((ul || ol)[1])}</li>`; }
+      else if (/^\s*(-{3,}|\*{3,})\s*$/.test(l)) { closeList(); out += '<hr>'; }
+      else if (!l.trim()) { closeList(); }
+      else { closeList(); out += `<p>${inline(l)}</p>`; }
+      i++;
+    }
+    closeList();
+    return out;
+  }
+
+  // ---------- 서버 부르기 ----------
+  async function api(body) {
+    const { data } = await sb.auth.getSession();
+    const token = data && data.session ? data.session.access_token : '';
+    return fetch(`${cfg.SUPABASE_URL}/functions/v1/ai`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, apikey: cfg.SUPABASE_ANON_KEY, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  }
+  // 답이 조각으로 온다: 조각마다 on(이름, 내용)을 부른다
+  async function readEvents(res, on) {
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let k;
+      while ((k = buf.indexOf('\n\n')) >= 0) {
+        const block = buf.slice(0, k); buf = buf.slice(k + 2);
+        const ev = (block.match(/^event: (.*)$/m) || [])[1], d = (block.match(/^data: (.*)$/m) || [])[1];
+        if (ev && d) { try { on(ev, JSON.parse(d)); } catch (e) { console.error(e); } }
+      }
+    }
+  }
+
+  // ---------- 화면 ----------
+  function renderModes() {
+    $('modes').innerHTML = MODES.map(([k, n], i) => `${i === 5 ? '<span class="ai-sep"></span>' : ''}<button type="button" class="tab${k === mode ? ' active' : ''}" data-mode="${k}"${chat ? ' disabled' : ''}>${n}</button>`).join('');
+    $('q').placeholder = NEEDS_FILE.includes(mode) ? '문서를 붙이고, 특별히 볼 점이 있으면 적어 주세요' : '질문을 적어 주세요 (Enter 보내기 · Shift+Enter 줄바꿈)';
+  }
+  $('modes').onclick = (e) => {
+    const b = e.target.closest('[data-mode]');
+    if (!b || chat) return;
+    mode = b.dataset.mode; renderModes(); renderMsgs();
+  };
+
+  function msgHtml(t, i) {
+    if (t.role === 'user') {
+      return `<div class="ai-msg me"><div class="ai-bubble">${(t.files || []).map(f => `<span class="ai-chip">📎 ${esc(f)}</span>`).join('')}${esc(t.text).replace(/\n/g, '<br>')}</div></div>`;
+    }
+    return `<div class="ai-msg bot" data-i="${i}"><div class="ai-bubble"><div class="ai-body">${md(t.text)}</div>
+      <div class="ai-foot"><span class="ai-draft">참고용 초안 · 최종 판단은 담당 변호사님</span>
+        <button type="button" class="link" data-act="review">변호사님께 검토 요청</button>
+        <button type="button" class="link" data-act="copy">복사</button>
+        ${canConfirm ? '<button type="button" class="link" data-act="confirm">모범답안으로 확정</button>' : ''}
+        <button type="button" class="link" data-act="print">인쇄</button></div></div></div>`;
+  }
+  function renderMsgs() {
+    const box = $('msgs');
+    if (!chat || !chat.turns.length) {
+      const m = MODES.find(x => x[0] === mode);
+      box.innerHTML = `<div class="ai-empty card"><h2>${esc(m[1])}</h2><p class="muted">${esc(m[2])}</p>
+        ${m[3].length ? '<div class="ai-examples">' + m[3].map(x => `<button type="button" class="btn ghost" data-ex="${esc(x)}">${esc(x)}</button>`).join('') + '</div>' : '<p class="muted">PDF 는 그대로 붙이면 됩니다. 한글(HWP)·워드 파일은 PDF 로 저장한 뒤 붙여 주세요. (한 개 ' + MAX_FILE_MB + 'MB 까지)</p>'}</div>`;
+      return;
+    }
+    box.innerHTML = chat.turns.map(msgHtml).join('');
+    box.scrollTop = box.scrollHeight;
+  }
+  $('msgs').addEventListener('click', async (e) => {
+    const ex = e.target.closest('[data-ex]');
+    if (ex) { $('q').value = ex.dataset.ex; $('q').focus(); return; }
+    const b = e.target.closest('[data-act]');
+    if (!b || !chat) return;
+    const i = +b.closest('.ai-msg').dataset.i, ans = chat.turns[i], q = [...chat.turns.slice(0, i)].reverse().find(t => t.role === 'user');
+    if (b.dataset.act === 'copy') { try { await navigator.clipboard.writeText(ans.text); toast('복사했습니다'); } catch { toast('복사하지 못했습니다', true); } }
+    if (b.dataset.act === 'print') {
+      const w = window.open('', '_blank');
+      if (!w) return toast('팝업이 막혀 있습니다', true);
+      w.document.write(`<!DOCTYPE html><meta charset="utf-8"><title>${esc(chat.title)}</title><style>body{font-family:'Malgun Gothic',sans-serif;max-width:800px;margin:24px auto;line-height:1.6;padding:0 16px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:6px 8px;text-align:left;vertical-align:top}th{background:#eee}.n{color:#666;font-size:13px;border-top:1px solid #ccc;margin-top:24px;padding-top:8px}</style><h2>${esc(chat.title)}</h2>${md(ans.text)}<p class="n">법무법인 제이엘 · AI 도우미(테스트용)가 만든 참고용 초안입니다. 최종 판단은 담당 변호사가 합니다.</p>`);
+      w.document.close(); w.focus(); setTimeout(() => w.print(), 300);
+    }
+    if (b.dataset.act === 'confirm') {
+      if (!confirm('이 답을 모범답안으로 확정할까요?\n같은 종류의 새 대화에서 AI 가 이 답을 먼저 참고합니다.')) return;
+      const { error } = await sb.rpc('ai_confirm_answer', { p_mode: chat.mode, p_question: q ? q.text : chat.title, p_answer: ans.text });
+      toast(error ? errMsg(error) : '모범답안으로 확정했습니다', !!error);
+    }
+    if (b.dataset.act === 'review') openReview(q ? q.text : chat.title, ans.text);
+  });
+
+  // 변호사님께 검토 요청: 질문과 AI 초안을 1:1 채팅으로 보낸다
+  async function openReview(question, answer) {
+    const { data: ppl } = await sb.from('profiles').select('id,name,title').eq('active', true).neq('id', me.id).order('name');
+    const all = ppl || [], lawyers = all.filter(p => (p.title || '').includes('변호사'));
+    const list = lawyers.length ? lawyers : all;
+    if (!list.length) return toast('보낼 사람이 없습니다', true);
+    const d = document.createElement('div');
+    d.className = 'modal-back';
+    d.innerHTML = `<div class="modal" style="max-width:460px"><h2>변호사님께 검토 요청</h2>
+      <p class="muted">질문과 AI 초안을 1:1 채팅으로 보냅니다.</p>
+      <label for="rvTo">받는 분</label><select id="rvTo">${list.map(p => `<option value="${p.id}">${esc(p.name)}${p.title ? ' ' + esc(p.title) : ''}</option>`).join('')}</select>
+      <label for="rvMemo">한마디 (선택)</label><input type="text" id="rvMemo" maxlength="200" placeholder="예) 내일 오전까지 봐 주시면 감사하겠습니다">
+      <div class="btn-row"><button class="btn" id="rvSend" type="button">보내기</button><button class="btn ghost" id="rvCancel" type="button">취소</button></div></div>`;
+    document.body.appendChild(d);
+    d.querySelector('#rvCancel').onclick = () => d.remove();
+    d.querySelector('#rvSend').onclick = async () => {
+      const btn = d.querySelector('#rvSend'); btn.disabled = true;
+      const memo = d.querySelector('#rvMemo').value.trim();
+      const body = `[AI 초안 검토 요청]${memo ? '\n' + memo : ''}\n\n■ 질문\n${question.slice(0, 800)}\n\n■ AI 초안 (테스트용 · 참고용)\n${answer.length > REVIEW_CHARS ? answer.slice(0, REVIEW_CHARS) + '\n…(뒤는 AI 도우미 화면에서 확인)' : answer}`;
+      const { data: room, error } = await sb.rpc('chat_open_dm', { p_user: d.querySelector('#rvTo').value });
+      const r2 = error ? { error } : await sb.from('chat_messages').insert({ room_id: room, user_id: me.id, body });
+      if (r2.error) { btn.disabled = false; return toast(errMsg(r2.error), true); }
+      d.remove(); toast('검토 요청을 보냈습니다');
+    };
+  }
+
+  // ---------- 대화 기록 ----------
+  async function loadChats() {
+    const { data, error } = await sb.from('ai_chats').select('id,user_id,mode,title,shared,updated_at').order('updated_at', { ascending: false }).limit(60);
+    if (error) { $('chatList').innerHTML = `<div class="empty">${esc(errMsg(error))}</div>`; return; }
+    chats = data || [];
+    $('chatList').innerHTML = chats.length ? chats.map(c => `<div class="ai-item${chat && chat.id === c.id ? ' on' : ''}" data-id="${c.id}">
+        <button type="button" class="ai-item-main"><b>${esc(c.title)}</b><small>${esc(modeName(c.mode))}${c.user_id !== me.id ? ' · ' + esc(App.people[c.user_id] ? App.people[c.user_id].name : '공유') : c.shared ? ' · 공유 중' : ''}</small></button>
+        ${c.user_id === me.id ? `<button type="button" class="link" data-share="${c.shared ? 0 : 1}" title="전 직원이 읽을 수 있게">${c.shared ? '공유 끄기' : '공유'}</button><button type="button" class="link" data-del="1">지우기</button>` : ''}</div>`).join('')
+      : '<div class="empty">아직 대화가 없습니다</div>';
+  }
+  $('chatList').onclick = async (e) => {
+    const item = e.target.closest('.ai-item');
+    if (!item || busy) return;
+    const id = item.dataset.id;
+    if (e.target.closest('[data-del]')) {
+      if (!confirm('이 대화를 지울까요? 붙인 문서도 함께 지워집니다.')) return;
+      const r = await api({ action: 'delete', chat_id: id });
+      if (!r.ok) return toast((await r.json()).error || '지우지 못했습니다', true);
+      if (chat && chat.id === id) newChat();
+      return loadChats();
+    }
+    const sh = e.target.closest('[data-share]');
+    if (sh) {
+      const on = sh.dataset.share === '1';
+      if (on && !confirm('이 대화를 전 직원이 읽을 수 있게 공유할까요?')) return;
+      const { error } = await sb.from('ai_chats').update({ shared: on, team_id: null }).eq('id', id);
+      if (error) return toast(errMsg(error), true);
+      return loadChats();
+    }
+    const { data, error } = await sb.from('ai_chats').select('id,user_id,mode,title,turns,pending').eq('id', id).maybeSingle();
+    if (error || !data) return toast('대화를 열지 못했습니다', true);
+    chat = data; mode = data.mode;
+    renderModes(); renderMsgs(); loadChats(); setForm();
+    if (window.innerWidth < 900) $('side').hidden = true;
+  };
+  function newChat() { chat = null; pending = []; renderFiles(); renderModes(); renderMsgs(); setForm(); loadChats(); }
+  $('newBtn').onclick = () => { if (!busy) newChat(); };
+  $('histBtn').onclick = () => { $('side').hidden = !$('side').hidden; };
+
+  // ---------- 문서 붙이기 ----------
+  function renderFiles() {
+    $('files').innerHTML = pending.map((f, i) => `<span class="ai-chip">📎 ${esc(f.name)} <button type="button" class="link" data-rm="${i}" aria-label="빼기">✕</button></span>`).join('');
+  }
+  $('files').onclick = (e) => { const b = e.target.closest('[data-rm]'); if (b) { pending.splice(+b.dataset.rm, 1); renderFiles(); } };
+  $('file').onchange = (e) => {
+    for (const f of e.target.files) {
+      const ext = (f.name.match(/\.([A-Za-z0-9]+)$/) || [, ''])[1].toLowerCase();
+      if (['hwp', 'hwpx', 'doc', 'docx'].includes(ext)) { toast(`"${f.name}": 한글·워드 파일은 PDF 로 저장한 뒤 붙여 주세요`, true); continue; }
+      if (f.size > MAX_FILE_MB * 1024 * 1024) { toast(`"${f.name}" 은(는) ${MAX_FILE_MB}MB 를 넘습니다`, true); continue; }
+      if (pending.length >= MAX_FILES) { toast(`한 번에 ${MAX_FILES}개까지 붙일 수 있습니다`, true); break; }
+      pending.push(f);
+    }
+    e.target.value = ''; renderFiles();
+  };
+
+  // ---------- 보내기 ----------
+  function setForm() {
+    const mine = !chat || chat.user_id === me.id;
+    const ready = status && status.ready;
+    $('form').hidden = !mine;
+    $('send').disabled = busy || !ready;
+    $('send').textContent = busy ? '답하는 중…' : '보내기';
+    $('meta').textContent = status ? `오늘 ${status.used}/${status.limit}회` : '';
+  }
+  async function run(body) {
+    // 답이 길면 서버가 '이어서'를 알려 준다: 끝날 때까지 자동으로 다시 부른다
+    const live = { role: 'assistant', text: '' };
+    chat.turns.push(live);
+    renderMsgs();
+    const el = $('msgs').querySelector('.ai-msg.bot:last-child');
+    const bodyEl = el.querySelector('.ai-body'), foot = el.querySelector('.ai-foot');
+    foot.hidden = true;
+    bodyEl.innerHTML = '<p class="muted ai-wait">생각하는 중…</p>';
+    let again = true, guard = 0, last = 0, streaming = true;
+    const paint = (force) => {
+      const now = Date.now();
+      if (!force && now - last < 120) return;
+      last = now;
+      bodyEl.innerHTML = md(live.text) + (streaming ? '<p class="muted ai-wait" id="aiWait"></p>' : '');
+      $('msgs').scrollTop = $('msgs').scrollHeight;
+    };
+    try {
+      while (again && guard++ < 8) {
+        again = false;
+        const res = await api(body);
+        if (!(res.headers.get('content-type') || '').includes('event-stream')) {
+          const j = await res.json().catch(() => ({}));
+          if (j.done) break;
+          throw new Error(j.error || `서버 오류 (${res.status})`);
+        }
+        let err = null;
+        await readEvents(res, (ev, d) => {
+          if (ev === 'chat') { chat.id = d.chat_id; chat.title = d.title; if (d.sofar) live.text = d.sofar; }
+          else if (ev === 'delta') { live.text += d.t; paint(false); }
+          else if (ev === 'status') { const w = $('aiWait') || bodyEl.querySelector('.ai-wait'); if (w) w.textContent = d.t; }
+          else if (ev === 'continue') { again = true; }
+          else if (ev === 'done') { live.text = d.text; }
+          else if (ev === 'error') { err = d.msg; }
+        });
+        if (err) throw new Error(err);
+        body = { action: 'chat', chat_id: chat.id, cont: true };
+      }
+      if (!live.text.trim()) live.text = '(답을 받지 못했습니다. 다시 보내 주세요.)';
+    } catch (e) {
+      chat.turns.pop();
+      if (live.text.trim()) chat.turns.push({ role: 'assistant', text: live.text + '\n\n(중간에 끊겼습니다)' });
+      toast(e.message || '답을 받지 못했습니다', true);
+    }
+    streaming = false;
+    renderMsgs();
+  }
+  $('form').onsubmit = async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    const text = $('q').value.trim();
+    if (!text && !pending.length) return toast(NEEDS_FILE.includes(mode) ? '분석할 문서를 붙여 주세요' : '질문을 적어 주세요', true);
+    if (!chat && NEEDS_FILE.includes(mode) && !pending.length && text.length < 200) return toast('분석할 문서를 붙여 주세요 (또는 내용을 붙여넣어 주세요)', true);
+    busy = true; setForm();
+    try {
+      const files = [];
+      for (const [i, f] of pending.entries()) {
+        $('send').textContent = `올리는 중 ${i + 1}/${pending.length}`;
+        const ext = ((f.name.match(/\.([A-Za-z0-9]{1,8})$/) || [, 'bin'])[1]).toLowerCase();
+        const path = `${me.id}/ai/${crypto.randomUUID ? crypto.randomUUID() : Date.now() + Math.random().toString(36).slice(2)}.${ext}`;
+        const up = await App.uploadFile(path, f);
+        if (up.error) throw up.error;
+        files.push({ path, name: f.name });
+      }
+      if (!chat) chat = { id: null, user_id: me.id, mode, title: '', turns: [] };
+      chat.turns.push({ role: 'user', text: text || '붙인 문서를 분석해 주세요.', files: pending.map(f => f.name) });
+      const body = { action: 'chat', chat_id: chat.id || undefined, mode, text, files };
+      $('q').value = ''; pending = []; renderFiles(); renderModes();
+      $('send').textContent = '답하는 중…';
+      await run(body);
+    } catch (err) {
+      toast(errMsg(err), true);
+    }
+    busy = false;
+    await loadStatus(); loadChats();
+  };
+  $('q').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && window.innerWidth >= 900) { e.preventDefault(); $('form').requestSubmit(); }
+  });
+
+  // ---------- 준비 상태 ----------
+  async function loadStatus() {
+    try {
+      const r = await api({ action: 'status' });
+      status = r.ok ? await r.json() : null;
+    } catch { status = null; }
+    const n = $('notice');
+    if (!status) n.innerHTML = '<div class="card ai-warn">AI 서버에 연결하지 못했습니다. 잠시 뒤 새로고침해 주세요.</div>';
+    else if (!status.ready) n.innerHTML = `<div class="card ai-warn"><b>AI 키가 아직 등록되지 않았습니다.</b> ${me.role === 'admin' ? '<a href="admin.html#aiCard">직원관리 → AI·API 키</a>에서 한 번만 넣으면 바로 쓸 수 있습니다.' : '관리자에게 등록을 요청해 주세요.'}</div>`;
+    else {
+      const t = status.tools, on = [['웹 검색', t.web], ['법령정보', t.law], ['공시·건축물대장', t.dart], ['실거래가·청약', t.data]];
+      n.innerHTML = `<p class="muted ai-tools">연결된 자료: ${on.map(([l, v]) => `<span class="${v ? 'ok' : 'off'}">${l}${v ? '' : '(미연결)'}</span>`).join(' · ')}</p>`;
+    }
+    setForm();
+  }
+
+  if (window.innerWidth >= 900) $('side').hidden = false;
+  try { const { data } = await sb.rpc('ai_can_confirm'); canConfirm = !!data; } catch { /* 표가 아직 없으면 넘어간다 */ }
+  renderModes(); renderMsgs(); setForm();
+  await Promise.all([loadStatus(), loadChats()]);
+})();
+</script>
+</body>
+</html>

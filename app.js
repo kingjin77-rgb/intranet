@@ -6,7 +6,7 @@
   const sb = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
 
   // 배포할 때마다 version.json 과 함께 올린다. 다르면 "새 버전" 안내를 띄운다.
-  const APP_VERSION = '7.7.0';
+  const APP_VERSION = '7.8.0';
 
   const STATUS_LABEL = { pending: '컨펌중', approved: '컨펌완료', rejected: '반려', none: '공유' };
 
@@ -210,6 +210,7 @@
     '✍️': '<path d="M4 20h4L19 9l-4-4L4 16Z"/><path d="m13 7 4 4"/>',
     '👀': '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
     '☰': '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    'AI': '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/>',
   };
   const navIcon = (e) => ICON_PATHS[e] ? `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[e]}</svg>` : e;
 
@@ -217,7 +218,7 @@
   const NAV = [
     ['home.html', '🏠', '홈'], ['chat.html', '💬', '채팅', 'chat'], ['index.html', '📄', '문서함'], ['cases.html', '⚖️', '사건'],
     ['tasks.html', '📌', '업무'], ['calendar.html', '📅', '일정'], ['consults.html', '📞', '상담'], ['notices.html', '📢', '공지'],
-    ['library.html', '📁', '자료실'], ['office.html', '🕘', '근태·예약'],
+    ['library.html', '📁', '자료실'], ['office.html', '🕘', '근태·예약'], ['ai.html', 'AI', 'AI 도우미'],
   ];
   let myProfile = null;
   function renderHeader(profile) {
