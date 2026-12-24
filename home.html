@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=8.1.1">
+<link rel="stylesheet" href="style.css?v=8.2.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=8.1.1"></script>
-<script src="app.js?v=8.1.1"></script>
-<script src="xmas.js?v=8.1.1"></script>
+<script src="config.js?v=8.2.0"></script>
+<script src="app.js?v=8.2.0"></script>
+<script src="xmas.js?v=8.2.0"></script>
 </head>
 <body>
 <main class="container">
@@ -35,8 +35,31 @@
       <a class="btn ghost sm" href="tasks.html?new=1">＋ 업무 지시</a>
       <a class="btn ghost sm" href="calendar.html?new=1">＋ 일정</a>
       <a class="btn ghost sm" href="consults.html?new=1">＋ 상담</a>
+      <a class="btn ghost sm" href="letters.html?new=1">＋ 공문</a>
     </div>
   </div>
+
+  <!-- AI 도우미: 홈에서 바로 묻기 -->
+  <form class="card home-ai" id="homeAi" action="ai.html" method="get">
+    <div class="home-ai-head"><b>AI 도우미에게 물어보기</b><span class="ai-beta">테스트용 (베타)</span><a href="ai.html" class="home-ai-all">전체 화면 →</a></div>
+    <div class="home-ai-row">
+      <input type="text" name="q" id="homeAiQ" maxlength="2000" autocomplete="off" placeholder="예) 입주가 3개월 늦어지면 지체상금을 받을 수 있나요?">
+      <button class="btn" type="submit">물어보기</button>
+    </div>
+    <input type="hidden" name="mode" id="homeAiMode" value="law">
+    <div class="home-ai-modes" id="homeAiModes">
+      <button type="button" class="on" data-mode="law">법률</button><button type="button" data-mode="tax">세무</button><button type="button" data-mode="registry">등기</button><button type="button" data-mode="qna">입예협 답변</button><button type="button" data-mode="letter">공문 초안</button><a href="ai.html?mode=bunyang">분양공고문 분석</a><a href="ai.html?mode=danji">단지분석</a><a href="ai.html?mode=doc">문서 검토</a>
+    </div>
+    <p class="muted home-ai-note">답은 참고용 초안이며 최종 판단은 담당 변호사님이 합니다. 키 없이 로그인만으로 씁니다.</p>
+  </form>
+  <script>
+    document.getElementById('homeAiModes').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-mode]'); if (!b) return;
+      document.getElementById('homeAiMode').value = b.dataset.mode;
+      document.querySelectorAll('#homeAiModes button').forEach(x => x.classList.toggle('on', x === b));
+      document.getElementById('homeAiQ').focus();
+    });
+  </script>
 
   <!-- 한눈에 보기: 숫자 타일 + 그래프 -->
   <section class="kpis" id="kpis">
