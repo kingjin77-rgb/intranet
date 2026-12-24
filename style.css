@@ -1508,3 +1508,15 @@ table.ltr td.empty { text-align: center; padding: 32px 12px; color: var(--text-m
 .home-ai-modes button, .home-ai-modes a { border: 1px solid var(--border); background: var(--surface); color: var(--text-2, var(--text)); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: calc(13px * var(--fs)); cursor: pointer; text-decoration: none; }
 .home-ai-modes button.on { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 700; }
 .home-ai-note { margin: 8px 0 0; font-size: calc(12px * var(--fs)); }
+
+/* ───────── v8.3 내 사무실 ───────── */
+.my-who { width: auto; min-width: 120px; margin: 0; padding: 6px 10px; font-size: calc(13px * var(--fs)); }
+.my-toggle { float: right; margin: -2px 0 0 8px; }
+.my-toggle.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.badge.my-mine { background: var(--gold-soft); color: var(--accent); border: 1px solid var(--gold-line, var(--border)); }
+.home-list .badge { vertical-align: 1px; }
+/* 내 사무실 목록: 제목 한 줄, 아래에 딸린 정보 (정보가 길어도 제목이 잘리지 않게) */
+.my-list li { flex-direction: column; align-items: stretch; gap: 1px; padding: 5px 0; border-bottom: 1px solid var(--border); }
+.my-list li:last-child { border-bottom: 0; }
+.my-list li.empty-li { border-bottom: 0; }
+.my-list .when { white-space: normal; }

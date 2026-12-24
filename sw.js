@@ -2,11 +2,11 @@
 // v7.5: 이 사이트의 파일은 "캐시 먼저 바로 보여주고, 뒤에서 새것으로 갱신" (두 번째부터 즉시 열림)
 //   version.json 만 항상 네트워크 — 새 버전이 나오면 app.js 가 캐시를 비우고 자동 새로고침한다.
 // Supabase(로그인·데이터·파일)와 CDN 요청은 건드리지 않는다.
-const CACHE = 'intranet-v8.2.0';
+const CACHE = 'intranet-v8.3.0';
 const SHELL = [
   './', './index.html', './doc.html', './upload.html', './login.html', './admin.html',
   './cases.html', './case.html', './calendar.html', './help.html',
-  './home.html', './install.html', './chat.html', './office.html', './search.html', './tasks.html', './consults.html', './letters.html', './ai.html', './notices.html', './library.html', './present.html',
+  './home.html', './install.html', './chat.html', './office.html', './search.html', './tasks.html', './consults.html', './my.html', './letters.html', './ai.html', './notices.html', './library.html', './present.html',
   './style.css', './app.js', './viewer.js', './diff.js', './video.js', './xmas.js', './stickers.js', './config.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/logo.svg', './icons/icon-512.png',
 ];
