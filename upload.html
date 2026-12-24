@@ -12,12 +12,12 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=8.3.0">
+<link rel="stylesheet" href="style.css?v=8.4.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=8.3.0"></script>
-<script src="app.js?v=8.3.0"></script>
-<script src="xmas.js?v=8.3.0"></script>
-<script src="video.js?v=8.3.0"></script>
+<script src="config.js?v=8.4.0"></script>
+<script src="app.js?v=8.4.0"></script>
+<script src="xmas.js?v=8.4.0"></script>
+<script src="video.js?v=8.4.0"></script>
 </head>
 <body>
 <main class="container" style="max-width:640px">
@@ -284,6 +284,21 @@
   zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('drag'); });
   zone.addEventListener('dragleave', () => zone.classList.remove('drag'));
   zone.addEventListener('drop', (e) => { e.preventDefault(); zone.classList.remove('drag'); addFiles([...e.dataTransfer.files]); });
+
+  // AI 도우미의 "문서함에 올려 결재"에서 넘어온 초안
+  if (params.get('from') === 'ai') {
+    let dr = null;
+    try { dr = JSON.parse(sessionStorage.getItem('ai_draft') || 'null'); sessionStorage.removeItem('ai_draft'); } catch {}
+    history.replaceState(null, '', 'upload.html');
+    if (dr && dr.html) {
+      const name = String(dr.title || 'AI 초안').replace(/[\\/:*?"<>|\n\r]+/g, ' ').trim().slice(0, 80) || 'AI 초안';
+      document.getElementById('title').value = name;
+      await addFiles([new File([dr.html], name + '.html', { type: 'text/html' })]);
+      const desc = document.getElementById('desc');
+      if (!desc.value) desc.value = 'AI 도우미가 만든 초안입니다. 검토·수정한 뒤 확정해 주세요.';
+      toast('AI 초안을 붙였습니다. 컨펌자를 고르고 올려 주세요.');
+    }
+  }
 
   function collectForm() {
     const type = formType.value;

@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=8.3.0">
+<link rel="stylesheet" href="style.css?v=8.4.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=8.3.0"></script>
-<script src="app.js?v=8.3.0"></script>
-<script src="xmas.js?v=8.3.0"></script>
+<script src="config.js?v=8.4.0"></script>
+<script src="app.js?v=8.4.0"></script>
+<script src="xmas.js?v=8.4.0"></script>
 </head>
 <body>
 <main class="container">
@@ -87,11 +87,16 @@
   const isLawyer = m => (m.title || '').includes('변호사');
   f('lManager').innerHTML = '<option value="">정하지 않음</option>' + members.slice().sort((a, b) => isLawyer(b) - isLawyer(a))
     .map(m => `<option value="${esc(m.id)}">${esc(m.name)}${m.title ? ' ' + esc(m.title) : ''}</option>`).join('');
+  // 고르는 칸에 항목을 넣는다. 이미 있는 값이면 이름만 바로잡는다 (주소로 미리 채운 항목과 겹치지 않게)
+  const addOpts = (sel, list) => list.forEach(([id, label]) => {
+    const o = [...sel.options].find(x => x.value === id);
+    if (o) o.textContent = label; else sel.add(new Option(label, id));
+  });
   sb.from('cases').select('id,name').order('created_at', { ascending: false }).limit(200).then(({ data }) => {
-    f('lCase').insertAdjacentHTML('beforeend', (data || []).map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join(''));
+    addOpts(f('lCase'), (data || []).map(c => [c.id, c.name]));
   });
   sb.from('document_summary').select('id,title,created_at').eq('is_latest', true).order('created_at', { ascending: false }).limit(60).then(({ data }) => {
-    f('lDoc').insertAdjacentHTML('beforeend', (data || []).map(d => `<option value="${esc(d.id)}">${esc(d.title)}</option>`).join(''));
+    addOpts(f('lDoc'), (data || []).map(d => [d.id, d.title]));
   });
 
   async function load() {
@@ -219,7 +224,17 @@
     const blob = new Blob(['\ufeff' + [head.map(cell).join(','), ...body].join('\r\n')], { type: 'text/csv;charset=utf-8' });
     App.saveFile(blob, `공문대장_${f('year').value || '전체'}_${today}.csv`);
   };
-  if (new URLSearchParams(location.search).get('new')) openForm();
+  // ?new=1 로 열면 등록 창을 바로 연다. 문서 화면의 "공문대장에 등록"은 문서·제목·사건도 채워 준다.
+  const qp = new URLSearchParams(location.search);
+  if (qp.get('new')) {
+    await openForm();
+    const isId = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v || '');
+    const title = (qp.get('title') || '').slice(0, 200);
+    if (title) f('lTitle').value = title.replace(/^(공문 초안|AI 초안) · /, '');
+    if (isId(qp.get('doc'))) { addOpts(f('lDoc'), [[qp.get('doc'), title || '고른 문서']]); f('lDoc').value = qp.get('doc'); }
+    if (isId(qp.get('case'))) { if (![...f('lCase').options].some(o => o.value === qp.get('case'))) addOpts(f('lCase'), [[qp.get('case'), '고른 사건']]); f('lCase').value = qp.get('case'); }
+    if (qp.get('doc') || title) history.replaceState(null, '', 'letters.html');
+  }
   await load();
 })().catch(e => console.warn(e.message));
 </script>

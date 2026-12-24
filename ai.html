@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=8.3.0">
+<link rel="stylesheet" href="style.css?v=8.4.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=8.3.0"></script>
-<script src="app.js?v=8.3.0"></script>
-<script src="xmas.js?v=8.3.0"></script>
+<script src="config.js?v=8.4.0"></script>
+<script src="app.js?v=8.4.0"></script>
+<script src="xmas.js?v=8.4.0"></script>
 </head>
 <body>
 <main class="container ai-page">
@@ -157,6 +157,8 @@
     mode = b.dataset.mode; renderModes(); renderMsgs();
   };
 
+  // 인쇄·문서함에 올리기에 같이 쓰는 초안 문서
+  const draftHtml = (title, text) => `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><style>body{font-family:'Malgun Gothic',sans-serif;max-width:800px;margin:24px auto;line-height:1.6;padding:0 16px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:6px 8px;text-align:left;vertical-align:top}th{background:#eee}.n{color:#666;font-size:13px;border-top:1px solid #ccc;margin-top:24px;padding-top:8px}</style></head><body><h2>${esc(title)}</h2>${md(text)}<p class="n">법무법인 제이엘 · AI 도우미(테스트용)가 만든 참고용 초안입니다. 최종 판단은 담당 변호사가 합니다.</p></body></html>`;
   function msgHtml(t, i) {
     if (t.role === 'user') {
       return `<div class="ai-msg me"><div class="ai-bubble">${(t.files || []).map(f => `<span class="ai-chip">📎 ${esc(f)}</span>`).join('')}${esc(t.text).replace(/\n/g, '<br>')}</div></div>`;
@@ -164,6 +166,7 @@
     return `<div class="ai-msg bot" data-i="${i}"><div class="ai-bubble"><div class="ai-body">${md(t.text)}</div>
       <div class="ai-foot"><span class="ai-draft">참고용 초안 · 최종 판단은 담당 변호사님</span>
         <button type="button" class="link" data-act="review">변호사님께 검토 요청</button>
+        <button type="button" class="link" data-act="todoc">문서함에 올려 결재</button>
         <button type="button" class="link" data-act="copy">복사</button>
         ${canConfirm ? '<button type="button" class="link" data-act="confirm">모범답안으로 확정</button>' : ''}
         <button type="button" class="link" data-act="print">인쇄</button></div></div></div>`;
@@ -186,10 +189,17 @@
     if (!b || !chat) return;
     const i = +b.closest('.ai-msg').dataset.i, ans = chat.turns[i], q = [...chat.turns.slice(0, i)].reverse().find(t => t.role === 'user');
     if (b.dataset.act === 'copy') { try { await navigator.clipboard.writeText(ans.text); toast('복사했습니다'); } catch { toast('복사하지 못했습니다', true); } }
+    if (b.dataset.act === 'todoc') {
+      // 초안을 문서 파일로 만들어 올리기 화면으로 넘긴다 (이 탭 안에서만 잠깐 보관)
+      const title = ((chat.mode === 'letter' ? '공문 초안 · ' : 'AI 초안 · ') + (chat.title || '제목 없음')).slice(0, 80);
+      try { sessionStorage.setItem('ai_draft', JSON.stringify({ title, html: draftHtml(title, ans.text) })); } catch { return toast('초안이 너무 커서 넘기지 못했습니다. 인쇄나 복사를 써 주세요.', true); }
+      location.href = 'upload.html?from=ai';
+      return;
+    }
     if (b.dataset.act === 'print') {
       const w = window.open('', '_blank');
       if (!w) return toast('팝업이 막혀 있습니다', true);
-      w.document.write(`<!DOCTYPE html><meta charset="utf-8"><title>${esc(chat.title)}</title><style>body{font-family:'Malgun Gothic',sans-serif;max-width:800px;margin:24px auto;line-height:1.6;padding:0 16px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:6px 8px;text-align:left;vertical-align:top}th{background:#eee}.n{color:#666;font-size:13px;border-top:1px solid #ccc;margin-top:24px;padding-top:8px}</style><h2>${esc(chat.title)}</h2>${md(ans.text)}<p class="n">법무법인 제이엘 · AI 도우미(테스트용)가 만든 참고용 초안입니다. 최종 판단은 담당 변호사가 합니다.</p>`);
+      w.document.write(draftHtml(chat.title, ans.text));
       w.document.close(); w.focus(); setTimeout(() => w.print(), 300);
     }
     if (b.dataset.act === 'confirm') {
