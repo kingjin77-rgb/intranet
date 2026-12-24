@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=8.2.0">
+<link rel="stylesheet" href="style.css?v=8.3.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=8.2.0"></script>
-<script src="app.js?v=8.2.0"></script>
-<script src="xmas.js?v=8.2.0"></script>
+<script src="config.js?v=8.3.0"></script>
+<script src="app.js?v=8.3.0"></script>
+<script src="xmas.js?v=8.3.0"></script>
 </head>
 <body>
 <main class="container ai-page">
@@ -394,7 +394,10 @@
   renderModes(); renderMsgs(); setForm();
   await Promise.all([loadStatus(), loadChats()]);
   const firstQ = (fromHome.get('q') || '').trim().slice(0, 20000);
-  if (fromHome.has('q') || fromHome.has('mode')) history.replaceState(null, '', 'ai.html');
+  // 내 사무실의 "AI 대화"에서 넘어오면 그 대화를 연다
+  const openId = fromHome.get('chat');
+  if (fromHome.has('q') || fromHome.has('mode') || openId) history.replaceState(null, '', 'ai.html');
+  if (openId) { const it = [...document.querySelectorAll('#chatList .ai-item')].find(x => x.dataset.id === openId); if (it) it.click(); }
   if (firstQ) { $('q').value = firstQ; if (status && status.ready && !$('send').disabled) $('form').requestSubmit(); else $('q').focus(); }
 })();
 </script>

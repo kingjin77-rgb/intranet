@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>내 사무실 · 사내 인트라넷</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#13294b">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="인트라넷">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="style.css?v=8.3.0">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
+<script src="config.js?v=8.3.0"></script>
+<script src="app.js?v=8.3.0"></script>
+<script src="xmas.js?v=8.3.0"></script>
+</head>
+<body>
+<main class="container">
+  <div class="home-hello">
+    <div class="hello-row">
+      <span class="hello-av" id="myAv"></span>
+      <div>
+        <div class="page-title" id="myTitle">내 사무실</div>
+        <p class="muted" id="mySub">내 일만 한곳에 모았습니다.</p>
+      </div>
+    </div>
+    <div class="quick">
+      <select id="who" class="my-who" hidden aria-label="직원 고르기"></select>
+      <a class="btn sm" href="upload.html">＋ 문서</a>
+      <a class="btn ghost sm" href="tasks.html?new=1">＋ 업무 지시</a>
+      <a class="btn ghost sm" href="calendar.html?new=1">＋ 일정</a>
+      <a class="btn ghost sm" href="letters.html?new=1">＋ 공문</a>
+      <a class="btn ghost sm" href="ai.html">AI 도우미</a>
+    </div>
+  </div>
+  <p class="notice" id="otherNote" hidden></p>
+
+  <section class="kpis">
+    <a class="kpi" href="#secTurn"><span class="kpi-label">컨펌 대기</span><b class="kpi-num" id="nTurn">–</b><span class="kpi-sub">내가 볼 차례</span></a>
+    <a class="kpi" href="#secTasks"><span class="kpi-label">할 일</span><b class="kpi-num" id="nTask">–</b><span class="kpi-sub" id="nTaskSub">&nbsp;</span></a>
+    <a class="kpi" href="#secLetters"><span class="kpi-label">회신 대기 공문</span><b class="kpi-num" id="nLetter">–</b><span class="kpi-sub" id="nLetterSub">&nbsp;</span></a>
+    <a class="kpi" href="#secEvents"><span class="kpi-label">14일 안의 일정</span><b class="kpi-num" id="nEvent">–</b><span class="kpi-sub" id="nEventSub">&nbsp;</span></a>
+  </section>
+
+  <div class="home-grid">
+    <section class="card" id="secTurn"><h2>컨펌 대기 <span class="count" id="cTurn"></span></h2><ul class="home-list my-list" id="turn"></ul>
+      <a class="more" href="index.html?tab=myturn">문서함에서 보기 →</a></section>
+    <section class="card" id="secTasks"><h2>할 일 <span class="count" id="cTasks"></span></h2><ul class="home-list my-list" id="tasks"></ul>
+      <a class="more" href="tasks.html">업무 전체 →</a></section>
+    <section class="card"><h2>시킨 일 <span class="count" id="cGiven"></span></h2><ul class="home-list my-list" id="given"></ul>
+      <a class="more" href="tasks.html">업무 전체 →</a></section>
+    <section class="card" id="secEvents"><h2>14일 안의 일정 <span class="count" id="cEvents"></span></h2><ul class="home-list my-list" id="events"></ul>
+      <a class="more" href="calendar.html">달력 →</a></section>
+    <section class="card"><h2>맡은 사건 <span class="count" id="cCases"></span></h2><ul class="home-list my-list" id="cases"></ul>
+      <a class="more" href="cases.html">사건 전체 →</a></section>
+    <section class="card" id="secLetters"><h2>담당 공문 <span class="count" id="cLetters"></span></h2><ul class="home-list my-list" id="letters"></ul>
+      <a class="more" href="letters.html">공문대장 →</a></section>
+    <section class="card"><h2>올린 문서 <span class="count" id="cDocs"></span>
+        <button type="button" class="btn ghost sm my-toggle" id="privOnly" aria-pressed="false">지정 문서만</button></h2>
+      <ul class="home-list my-list" id="docs"></ul>
+      <a class="more" href="index.html">문서함 →</a></section>
+    <section class="card" id="secAi"><h2>AI 대화 <span class="count" id="cAi"></span></h2><ul class="home-list my-list" id="ai"></ul>
+      <a class="more" href="ai.html">AI 도우미 →</a></section>
+  </div>
+</main>
+<script>
+(async () => {
+  const { sb, esc, fmtDate, statusBadge, fileIcon } = App;
+  const me = await App.requireAuth();
+  const $ = (id) => document.getElementById(id);
+  const empty = (msg) => `<li class="empty-li">${msg}</li>`;
+  const set = (id, html, n) => { $(id).innerHTML = html; const c = $('c' + id[0].toUpperCase() + id.slice(1)); if (c) c.textContent = n ? `${n}건` : ''; };
+  const rows = (r) => (r && !r.error && r.data) || [];
+  const now = new Date(), today = App.ymdLocal(now);
+  const DAYS = 14;
+
+  // 관리자는 다른 직원의 사무실도 볼 수 있다 (보이는 범위는 서버 보안 규칙 그대로)
+  let members = [];
+  try { members = await App.loadMembers(); } catch { members = []; }
+  const byId = Object.fromEntries(members.map(m => [m.id, m]));
+  const want = new URLSearchParams(location.search).get('u');
+  let who = me.role === 'admin' && want && byId[want] ? byId[want] : me;
+  if (me.role === 'admin' && members.length > 1) {
+    const sel = $('who');
+    sel.innerHTML = members.map(m => `<option value="${esc(m.id)}"${m.id === who.id ? ' selected' : ''}>${esc(m.name)}${m.id === me.id ? ' (나)' : ''}</option>`).join('');
+    sel.hidden = false;
+    sel.onchange = () => { who = byId[sel.value] || me; history.replaceState(null, '', who.id === me.id ? 'my.html' : 'my.html?u=' + encodeURIComponent(who.id)); load(); };
+  }
+
+  let myDocs = [], privOnly = false;
+  function drawDocs() {
+    const list = privOnly ? myDocs.filter(d => d.viewers && d.viewers.length) : myDocs;
+    set('docs', list.length ? list.slice(0, 8).map(d => `<li><a href="doc.html?id=${encodeURIComponent(d.id)}">${d.kind === 'form' ? App.navIcon('📝') : fileIcon(d.file_type, d.file_name)} ${esc(d.title)}</a>
+      <span class="when">${App.accessBadge(d)} ${statusBadge(d.status)} · ${fmtDate(d.created_at)}</span></li>`).join('')
+      : empty(privOnly ? '지정한 사람만 보는 문서가 없습니다' : '올린 문서가 없습니다'), list.length);
+  }
+  $('privOnly').onclick = () => { privOnly = !privOnly; $('privOnly').setAttribute('aria-pressed', privOnly); $('privOnly').classList.toggle('on', privOnly); drawDocs(); };
+
+  async function load() {
+    const mine = who.id === me.id, uid = who.id;
+    $('myTitle').textContent = mine ? '내 사무실' : `${who.name}님의 사무실`;
+    $('mySub').textContent = [who.title, who.dept].filter(Boolean).join(' · ') || (mine ? '내 일만 한곳에 모았습니다.' : '');
+    $('myAv').innerHTML = App.avatar(uid, 56, 'me-av');
+    $('otherNote').hidden = mine;
+    $('otherNote').textContent = mine ? '' : `${who.name}님의 화면을 관리자 권한으로 보고 있습니다. 볼 수 있는 범위만 나옵니다.`;
+    $('secAi').hidden = !mine;
+    const until = new Date(now); until.setHours(0, 0, 0, 0); const from = new Date(until); until.setDate(until.getDate() + DAYS);
+
+    const [d, st, tk, ev, cs, lt, ai] = await Promise.all([
+      sb.from('document_summary').select('*').order('created_at', { ascending: false }),
+      sb.from('approval_steps').select('doc_id,approver_id,state').eq('approver_id', uid).eq('state', 'current'),
+      sb.from('tasks').select('*').neq('status', 'done').order('due_date', { ascending: true }),
+      sb.from('events').select('*').gte('starts_at', from.toISOString()).lt('starts_at', until.toISOString()).order('starts_at'),
+      sb.from('cases').select('id,name,client,case_no,status,created_by,created_at').order('created_at', { ascending: false }),
+      sb.from('letters').select('*').order('doc_date', { ascending: false }).limit(500),
+      mine ? sb.from('ai_chats').select('id,user_id,mode,title,updated_at').eq('user_id', uid).order('updated_at', { ascending: false }).limit(5) : Promise.resolve({ data: [] }),
+    ].map(q => Promise.resolve(q).catch(() => ({ data: [] }))));
+
+    // 문서: 최신본만
+    const docs = rows(d).filter(x => x.is_latest !== false);
+    const turnIds = new Set(rows(st).filter(s => s.approver_id === uid && s.state === 'current').map(s => s.doc_id));
+    const turn = docs.filter(x => turnIds.has(x.id));
+    set('turn', turn.length ? turn.slice(0, 8).map(x => `<li><a href="doc.html?id=${encodeURIComponent(x.id)}">${x.kind === 'form' ? App.navIcon('📝') : fileIcon(x.file_type, x.file_name)} ${esc(x.title)}</a>
+      <span class="when">${x.due_date ? App.dueBadge(x.due_date) + ' ' : ''}${esc(x.uploader_name || '')} · ${fmtDate(x.created_at)}</span></li>`).join('') : empty('컨펌할 문서가 없습니다'), turn.length);
+    $('nTurn').textContent = turn.length;
+    myDocs = docs.filter(x => x.uploader_id === uid);
+    drawDocs();
+
+    // 업무
+    const open = rows(tk).filter(t => t.status !== 'done');
+    const byDue = (a, b) => (a.due_date || '9999') < (b.due_date || '9999') ? -1 : 1;
+    const taskLi = (t, other) => { const late = t.due_date && t.due_date < today;
+      return `<li><a href="tasks.html">${t.status === 'doing' ? '<span class="badge">진행</span> ' : ''}${esc(t.title)}</a>
+        <span class="when${late ? ' bad-text' : ''}">${other ? esc((byId[other] || {}).name || '') + ' · ' : ''}${t.due_date ? (late ? '마감 지남 ' : '') + App.ddayDate(t.due_date) : '마감 없음'}</span></li>`; };
+    const todo = open.filter(t => t.assignee_id === uid).sort(byDue);
+    const given = open.filter(t => t.created_by === uid && t.assignee_id !== uid).sort(byDue);
+    set('tasks', todo.length ? todo.slice(0, 8).map(t => taskLi(t)).join('') : empty('남은 할 일이 없습니다'), todo.length);
+    set('given', given.length ? given.slice(0, 8).map(t => taskLi(t, t.assignee_id)).join('') : empty('시킨 일이 모두 끝났습니다'), given.length);
+    const lateN = todo.filter(t => t.due_date && t.due_date < today).length;
+    $('nTask').textContent = todo.length;
+    $('nTaskSub').textContent = lateN ? `마감 지남 ${lateN}건` : todo.length ? '마감 순' : '모두 끝';
+    $('nTaskSub').classList.toggle('bad-text', !!lateN);
+
+    // 공문: 내가 담당이거나 내가 등록한 것. 회신 대기를 위로.
+    const letters = rows(lt).filter(l => l.manager_id === uid || l.created_by === uid);
+    const waiting = letters.filter(l => l.reply_due && !l.replied).sort((a, b) => a.reply_due < b.reply_due ? -1 : 1);
+    const rest = letters.filter(l => !(l.reply_due && !l.replied));
+    const letterLi = (l) => { const w = l.reply_due && !l.replied, late = w && l.reply_due < today;
+      return `<li><a href="letters.html">${l.kind === 'out' ? '<span class="badge">발신</span>' : '<span class="badge">수신</span>'} ${esc(l.title)}</a>
+        <span class="when${late ? ' bad-text' : ''}">${esc(l.doc_no || '')} · ${esc(l.party || '')}${w ? ' · 회신 ' + (late ? '기한 지남 ' : '') + App.ddayDate(l.reply_due) : ''}</span></li>`; };
+    const lShow = waiting.concat(rest).slice(0, 8);
+    set('letters', lShow.length ? lShow.map(letterLi).join('') : empty('담당 공문이 없습니다'), letters.length);
+    const lLate = waiting.filter(l => l.reply_due < today).length;
+    $('nLetter').textContent = waiting.length;
+    $('nLetterSub').textContent = lLate ? `기한 지남 ${lLate}건` : waiting.length ? '기한 순' : '없음';
+    $('nLetterSub').classList.toggle('bad-text', !!lLate);
+
+    // 사건: 내가 등록했거나, 내 업무·공문·문서가 걸린 진행 사건
+    const caseIds = new Set([...open.filter(t => t.assignee_id === uid || t.created_by === uid).map(t => t.case_id), ...letters.map(l => l.case_id), ...myDocs.map(x => x.case_id)].filter(Boolean));
+    const myCases = rows(cs).filter(c => c.status !== 'closed' && (c.created_by === uid || caseIds.has(c.id)));
+    set('cases', myCases.length ? myCases.slice(0, 8).map(c => `<li><a href="case.html?id=${encodeURIComponent(c.id)}">${esc(c.name)}</a>
+      <span class="when">${esc([c.client, c.case_no].filter(Boolean).join(' · '))}</span></li>`).join('') : empty('맡은 진행 사건이 없습니다'), myCases.length);
+
+    // 일정: 내가 넣었거나 내 사건에 걸린 일정을 '내 일정'으로 표시
+    const myCaseIds = new Set(myCases.map(c => c.id));
+    const fromT = from.getTime(), untilT = until.getTime();
+    const evs = rows(ev).filter(e => { const t = new Date(e.starts_at).getTime(); return t >= fromT && t < untilT; }).sort((a, b) => a.starts_at < b.starts_at ? -1 : 1);
+    const isMine = (e) => e.created_by === uid || (e.case_id && myCaseIds.has(e.case_id));
+    const KIND = { hearing: '기일', deadline: '기한', meeting: '회의', etc: '일정' };
+    set('events', evs.length ? evs.slice(0, 10).map(e => `<li><a href="calendar.html">${isMine(e) ? '<span class="badge my-mine">내 일정</span> ' : ''}<span class="badge">${KIND[e.kind] || '일정'}</span> ${esc(e.title)}</a>
+      <span class="when">${App.dday(e.starts_at)}${e.all_day ? '' : ' ' + new Date(e.starts_at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}</span></li>`).join('') : empty(`${DAYS}일 안에 잡힌 일정이 없습니다`), evs.length);
+    const mineN = evs.filter(isMine).length;
+    $('nEvent').textContent = evs.length;
+    $('nEventSub').textContent = evs.length ? `내 일정 ${mineN}건` : '없음';
+
+    // AI 대화 (본인만)
+    if (mine) {
+      const chats = rows(ai).filter(c => c.user_id === uid).slice(0, 5);
+      set('ai', chats.length ? chats.map(c => `<li><a href="ai.html?chat=${encodeURIComponent(c.id)}">${esc(c.title || '제목 없음')}</a><span class="when">${fmtDate(c.updated_at)}</span></li>`).join('') : empty('아직 AI 대화가 없습니다'), chats.length);
+    }
+  }
+  await load();
+  App.signAvatars([who]).then(() => { $('myAv').innerHTML = App.avatar(who.id, 56, 'me-av'); }).catch(() => {});
+})();
+</script>
+</body>
+</html>
