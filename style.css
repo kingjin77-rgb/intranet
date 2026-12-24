@@ -1520,3 +1520,18 @@ table.ltr td.empty { text-align: center; padding: 32px 12px; color: var(--text-m
 .my-list li:last-child { border-bottom: 0; }
 .my-list li.empty-li { border-bottom: 0; }
 .my-list .when { white-space: normal; }
+
+/* ───────── v8.5 채팅방 @AI ───────── */
+.chat-ai-av { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--navy, #13294b); color: var(--gold, #c9a23a); font-size: 11px; font-weight: 800; letter-spacing: .5px; }
+.chat-ai-by { font-weight: 400; opacity: .8; }
+.chat-msgs .msg.ai .bubble:not(.del) { background: var(--surface); border: 1px solid var(--gold, #c9a23a); }
+.chat-ai-foot { margin-top: 6px; padding-top: 5px; border-top: 1px dashed var(--border); font-size: calc(11.5px * var(--fs)); color: var(--text-muted); }
+.chat-ai-bar { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; padding: 6px 10px; border-radius: 8px; background: var(--gold-soft); color: var(--text); font-size: calc(12.5px * var(--fs)); }
+.chat-ai-bar[hidden] { display: none; }
+.chat-ai-bar.hint { background: var(--surface-2, var(--bg)); color: var(--text-muted); }
+.ai-dots { display: inline-flex; gap: 3px; }
+.ai-dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); animation: aiDot 1.2s infinite ease-in-out; }
+.ai-dots i:nth-child(2) { animation-delay: .15s; }
+.ai-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes aiDot { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .ai-dots i { animation: none; opacity: .7; } }
