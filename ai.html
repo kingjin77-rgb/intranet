@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=8.1.1">
+<link rel="stylesheet" href="style.css?v=8.2.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=8.1.1"></script>
-<script src="app.js?v=8.1.1"></script>
-<script src="xmas.js?v=8.1.1"></script>
+<script src="config.js?v=8.2.0"></script>
+<script src="app.js?v=8.2.0"></script>
+<script src="xmas.js?v=8.2.0"></script>
 </head>
 <body>
 <main class="container ai-page">
@@ -388,8 +388,14 @@
 
   if (window.innerWidth >= 900) $('side').hidden = false;
   try { const { data } = await sb.rpc('ai_can_confirm'); canConfirm = !!data; } catch { /* 표가 아직 없으면 넘어간다 */ }
+  // 홈 화면의 "AI 에게 물어보기"에서 넘어온 종류·질문
+  const fromHome = new URLSearchParams(location.search);
+  if (MODES.some(m => m[0] === fromHome.get('mode'))) mode = fromHome.get('mode');
   renderModes(); renderMsgs(); setForm();
   await Promise.all([loadStatus(), loadChats()]);
+  const firstQ = (fromHome.get('q') || '').trim().slice(0, 20000);
+  if (fromHome.has('q') || fromHome.has('mode')) history.replaceState(null, '', 'ai.html');
+  if (firstQ) { $('q').value = firstQ; if (status && status.ready && !$('send').disabled) $('form').requestSubmit(); else $('q').focus(); }
 })();
 </script>
 </body>
