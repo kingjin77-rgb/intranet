@@ -14,14 +14,14 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=8.3.0">
+<link rel="stylesheet" href="style.css?v=8.4.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=8.3.0"></script>
-<script src="app.js?v=8.3.0"></script>
-<script src="xmas.js?v=8.3.0"></script>
-<script src="video.js?v=8.3.0"></script>
-<script src="viewer.js?v=8.3.0"></script>
-<script src="diff.js?v=8.3.0"></script>
+<script src="config.js?v=8.4.0"></script>
+<script src="app.js?v=8.4.0"></script>
+<script src="xmas.js?v=8.4.0"></script>
+<script src="video.js?v=8.4.0"></script>
+<script src="viewer.js?v=8.4.0"></script>
+<script src="diff.js?v=8.4.0"></script>
 </head>
 <body>
 <main class="container">
@@ -44,6 +44,7 @@
       <a class="btn ghost" id="openBtn" target="_blank" rel="noopener">새 창에서 열기</a>
       <a class="btn ghost" id="downloadBtn">다운로드</a>
       <a class="btn ghost" id="resubmitBtn" hidden>수정본 올리기</a>
+      <a class="btn ghost" id="letterBtn" hidden>공문대장에 등록</a>
       <button class="btn ghost" id="visBtn" hidden>🔒 공개 범위</button>
       <button class="btn ghost" id="deleteBtn" hidden style="color:var(--bad)">삭제</button>
     </div>
@@ -859,6 +860,16 @@
       n.hidden = false;
       n.innerHTML = `이 문서는 예전 버전(v${doc.version})입니다. <a href="doc.html?id=${encodeURIComponent(latest.id)}"><b>최신 v${latest.version} 보기 →</b></a>`;
       return;
+    }
+    // 공문대장 연결: 이 문서로 등록한 공문이 있으면 번호를 보여 주고, 없으면 등록 창으로
+    {
+      const lb = document.getElementById('letterBtn');
+      lb.href = `letters.html?new=1&doc=${encodeURIComponent(doc.id)}&title=${encodeURIComponent(doc.title || '')}${doc.case_id ? '&case=' + encodeURIComponent(doc.case_id) : ''}`;
+      lb.hidden = false;
+      sb.from('letters').select('doc_no,document_id').eq('document_id', doc.id).limit(1).then(({ data }) => {
+        const l = (data || []).find(x => x.document_id === doc.id);
+        if (l) { lb.textContent = `공문대장 ${l.doc_no}`; lb.href = 'letters.html'; lb.title = '이 문서로 등록한 공문이 있습니다'; }
+      }, () => {});
     }
     if (doc.uploader_id === me.id || me.role === 'admin') {
       const btn = document.getElementById('resubmitBtn');
