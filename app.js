@@ -6,7 +6,7 @@
   const sb = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
 
   // 배포할 때마다 version.json 과 함께 올린다. 다르면 "새 버전" 안내를 띄운다.
-  const APP_VERSION = '9.1.0';
+  const APP_VERSION = '9.1.1';
 
   const STATUS_LABEL = { pending: '컨펌중', approved: '컨펌완료', rejected: '반려', none: '공유' };
 
@@ -1082,11 +1082,104 @@
   // ───────────── 조절판 ─────────────
   /** AI 비서 버튼을 띄우지 않는 화면 (AI 도우미 화면은 그 자체가 AI 창이다) */
   const AI_DOCK_SKIP = ['ai.html', 'login.html', 'help.html'];
-  /** 답이 길어 서버가 "이어서"를 부를 때 화면이 다시 부르는 최대 횟수 */
-  const AI_DOCK_MAX_CONT = 8;
   /** 화면을 옮겨 다녀도 이어지도록 기억해 두는 대화의 최대 글자 수 */
   const AI_DOCK_KEEP_CHARS = 60000;
   // ─────────────────────────────────
+  // ───────────── AI 답 받기 (AI 도우미 화면과 AI 비서 창이 함께 쓴다) ─────────────
+  /** 답이 길어 서버가 "이어서"를 부를 때 화면이 다시 부르는 최대 횟수 */
+  const AI_MAX_CONT = 8;
+  /** 연결이 끊겼을 때 서버에 저장된 답을 확인하는 간격(밀리초) */
+  const AI_POLL_MS = 4000;
+  /** 이 시간 동안 서버 쪽에 아무 변화가 없으면 서버 작업이 멈춘 것으로 보고 이어서 부른다(밀리초) */
+  const AI_STALE_MS = 45000;
+  /** 끊긴 답을 기다려 주는 최대 시간(밀리초) */
+  const AI_RECOVER_MS = 240000;
+  async function aiCall(body) {
+    const { data } = await sb.auth.getSession();
+    const token = data && data.session ? data.session.access_token : '';
+    return fetch(`${cfg.SUPABASE_URL}/functions/v1/ai`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, apikey: cfg.SUPABASE_ANON_KEY, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  }
+  // 답이 조각으로 온다: 조각마다 on(이름, 내용)을 부른다
+  async function aiReadEvents(res, on) {
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let k;
+      while ((k = buf.indexOf('\n\n')) >= 0) {
+        const block = buf.slice(0, k); buf = buf.slice(k + 2);
+        const ev = (block.match(/^event: (.*)$/m) || [])[1], d = (block.match(/^data: (.*)$/m) || [])[1];
+        if (ev && d) { try { on(ev, JSON.parse(d)); } catch (e) { console.error(e); } }
+      }
+    }
+  }
+  // 연결이 끊긴 뒤: 서버는 답을 끝까지 만들어 저장한다. 저장된 것을 확인해 가져온다.
+  //   돌려주는 값: { text } 답 완성 · { stale: true } 서버 작업이 멈춤(이어서 불러야 함) · { failed: true } 답 없이 끝남
+  async function aiWaitSaved(chatId, onSofar) {
+    const t0 = Date.now();
+    let stamp = null, sameSince = Date.now();
+    while (Date.now() - t0 < AI_RECOVER_MS) {
+      await new Promise(r => setTimeout(r, AI_POLL_MS));
+      let data = null;
+      try { ({ data } = await sb.from('ai_chats').select('turns,updated_at,sofar:pending->>text').eq('id', chatId).maybeSingle()); } catch { continue; }
+      if (!data) continue;
+      const sofar = 'sofar' in data ? data.sofar : (data.pending ? (data.pending.text || '') : null);
+      if (sofar == null) {
+        const last = (data.turns || []).at(-1);
+        return last && last.role === 'assistant' ? { text: last.text } : { failed: true };
+      }
+      if (sofar) onSofar(sofar);
+      if (data.updated_at !== stamp) { stamp = data.updated_at; sameSince = Date.now(); }
+      else if (Date.now() - sameSince > AI_STALE_MS) return { stale: true };
+    }
+    return { failed: true };
+  }
+  /** 질문을 보내고 답을 끝까지 받는다. on.chat(정보) · on.text(지금까지의 답) · on.status(진행 문구). 돌려주는 값: { text, chatId } */
+  async function aiAsk(body, on) {
+    let text = '', chatId = body.chat_id || null, again = true, guard = 0, rescued = 0;
+    while (again && guard++ < AI_MAX_CONT) {
+      again = false;
+      let ended = false, serverErr = null;
+      try {
+        const res = await aiCall(body);
+        if (!(res.headers.get('content-type') || '').includes('event-stream')) {
+          const j = await res.json().catch(() => ({}));
+          if (j.done) break;
+          if (!j.busy) serverErr = j.error || `서버 오류 (${res.status})`;
+        } else {
+          await aiReadEvents(res, (ev, d) => {
+            if (ev === 'chat') { chatId = d.chat_id; on.chat(d); if (d.sofar) { text = d.sofar; on.text(text); } }
+            else if (ev === 'delta') { text += d.t; on.text(text); }
+            else if (ev === 'status') { on.status(String(d.t || '')); }
+            else if (ev === 'continue') { again = true; ended = true; }
+            else if (ev === 'done') { text = d.text; on.text(text); ended = true; }
+            else if (ev === 'error') { serverErr = d.msg; ended = true; }
+          });
+        }
+      } catch (e) {
+        if (!chatId) throw new Error('연결이 끊겨 질문을 보내지 못했습니다. 다시 보내 주세요.');
+        console.warn('AI 연결 끊김', e);
+      }
+      if (serverErr) throw new Error(serverErr);
+      if (!ended) {
+        // 답이 오다가 연결이 끊겼다 (휴대폰 화면 전환·통신 전환 등)
+        if (!chatId) throw new Error('연결이 끊겨 질문을 보내지 못했습니다. 다시 보내 주세요.');
+        on.status('연결이 끊겨 답을 다시 받는 중');
+        const r = await aiWaitSaved(chatId, (sofar) => { text = sofar; on.text(text); on.status('연결이 끊겨 답을 다시 받는 중'); });
+        if (r.text != null) { text = r.text; on.text(text); break; }
+        if (r.stale && rescued++ < 2) again = true;
+        else throw new Error('연결이 끊겨 답을 끝까지 받지 못했습니다. 잠시 뒤 AI 도우미 화면의 대화 목록에서 확인해 주세요.');
+      }
+      body = { action: 'chat', chat_id: chatId, cont: true };
+    }
+    return { text, chatId };
+  }
   function aiMd(text) {
     const inline = (t) => t.replace(/`([^`]+)`/g, '<code>$1</code>')
       .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
@@ -1194,30 +1287,6 @@
     $('aiDockForm').onsubmit = (e) => { e.preventDefault(); ask(); };
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !dock.hidden && !document.querySelector('.modal-back, .modal-bg')) open(false); });
 
-    async function call(body) {
-      const { data } = await sb.auth.getSession();
-      const token = data && data.session ? data.session.access_token : '';
-      return fetch(`${cfg.SUPABASE_URL}/functions/v1/ai`, {
-        method: 'POST',
-        headers: { authorization: `Bearer ${token}`, apikey: cfg.SUPABASE_ANON_KEY, 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-    }
-    async function readEvents(res, on) {
-      const reader = res.body.getReader(), dec = new TextDecoder();
-      let buf = '';
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buf += dec.decode(value, { stream: true });
-        let k;
-        while ((k = buf.indexOf('\n\n')) >= 0) {
-          const block = buf.slice(0, k); buf = buf.slice(k + 2);
-          const ev = (block.match(/^event: (.*)$/m) || [])[1], d = (block.match(/^data: (.*)$/m) || [])[1];
-          if (ev && d) { try { on(ev, JSON.parse(d)); } catch (e) { console.error(e); } }
-        }
-      }
-    }
     async function ask() {
       const text = q.value.trim();
       if (!text || busy) return;
@@ -1225,30 +1294,13 @@
       st.turns.push({ role: 'user', text });
       live = { text: '' }; waitText = '';
       paint();
-      let body = { action: 'chat', mode: 'law', text, ...(st.chatId ? { chat_id: st.chatId } : {}), ...(page ? { page } : {}) };
-      let again = true, guard = 0;
       try {
-        while (again && guard++ < AI_DOCK_MAX_CONT) {
-          again = false;
-          const res = await call(body);
-          if (!(res.headers.get('content-type') || '').includes('event-stream')) {
-            const j = await res.json().catch(() => ({}));
-            if (j.done) break;
-            throw new Error(j.error || `서버 오류 (${res.status})`);
-          }
-          let err = null;
-          await readEvents(res, (ev, d) => {
-            if (ev === 'chat') { st.chatId = d.chat_id; if (d.sofar) live.text = d.sofar; }
-            else if (ev === 'delta') { live.text += d.t; waitText = ''; paint(); }
-            else if (ev === 'status') { waitText = String(d.t || '').replace(/^[^\w가-힣]+/, ''); paint(); }
-            else if (ev === 'continue') { again = true; }
-            else if (ev === 'done') { live.text = d.text; }
-            else if (ev === 'error') { err = d.msg; }
-          });
-          if (err) throw new Error(err);
-          body = { action: 'chat', chat_id: st.chatId, cont: true };
-        }
-        st.turns.push({ role: 'assistant', text: live.text.trim() || '(답을 받지 못했습니다. 다시 보내 주세요.)' });
+        const r = await aiAsk({ action: 'chat', mode: 'law', text, ...(st.chatId ? { chat_id: st.chatId } : {}), ...(page ? { page } : {}) }, {
+          chat: (d) => { st.chatId = d.chat_id; },
+          text: (t) => { live.text = t; waitText = ''; paint(); },
+          status: (t) => { waitText = t.replace(/^[^\w가-힣]+/, ''); paint(); },
+        });
+        st.turns.push({ role: 'assistant', text: r.text.trim() || '(답을 받지 못했습니다. 다시 보내 주세요.)' });
       } catch (e) {
         if (live.text.trim()) st.turns.push({ role: 'assistant', text: live.text + '\n\n(중간에 끊겼습니다)' });
         else { st.turns.pop(); q.value = text; }
@@ -1588,5 +1640,5 @@
     (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
   }
 
-  window.App = { navIcon, accessBadge, tipBars, browserKind, loadTeams, teamName, teamBadge, teamChoices, visPicker, me: () => myProfile, unlockChat, isHtml, loadHtmlText, htmlFrame, openInbox: () => myProfile && openInbox(myProfile), alertState, hasV64, openProfile: () => myProfile && openProfileDialog(myProfile), honor, avatar, avColor, people, remember, signAvatars, sendMail, setTheme, hasV6, V6_NOTICE_TEXT, saveFile, dueBadge, hasV5, V5_NOTICE, logActivity, attachMention, hasV4, V4_NOTICE, refreshChatBadge: () => refreshChat(), snapshotFile, uploadFile, sb, cfg, configured, esc, fmtDate, fmtSize, statusBadge, toast, errMsg, copyText, pageUrl, requireAuth, loadMembers, loadScript, fileIcon, setBadge, hasV2, V2_NOTICE, hasV3, V3_NOTICE, TASK_STATUS, CONSULT_STATUS, ymdLocal, ddayDate, loadCases, EVENT_KIND, fmtWon, dday, openPasswordDialog, STATUS_LABEL };
+  window.App = { aiAsk, navIcon, accessBadge, tipBars, browserKind, loadTeams, teamName, teamBadge, teamChoices, visPicker, me: () => myProfile, unlockChat, isHtml, loadHtmlText, htmlFrame, openInbox: () => myProfile && openInbox(myProfile), alertState, hasV64, openProfile: () => myProfile && openProfileDialog(myProfile), honor, avatar, avColor, people, remember, signAvatars, sendMail, setTheme, hasV6, V6_NOTICE_TEXT, saveFile, dueBadge, hasV5, V5_NOTICE, logActivity, attachMention, hasV4, V4_NOTICE, refreshChatBadge: () => refreshChat(), snapshotFile, uploadFile, sb, cfg, configured, esc, fmtDate, fmtSize, statusBadge, toast, errMsg, copyText, pageUrl, requireAuth, loadMembers, loadScript, fileIcon, setBadge, hasV2, V2_NOTICE, hasV3, V3_NOTICE, TASK_STATUS, CONSULT_STATUS, ymdLocal, ddayDate, loadCases, EVENT_KIND, fmtWon, dday, openPasswordDialog, STATUS_LABEL };
 })();
