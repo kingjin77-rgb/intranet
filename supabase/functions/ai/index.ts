@@ -44,6 +44,10 @@ const MAX_TEXT_CHARS = 20_000;
 const MAX_INLINE_CHARS = 300_000;
 /** 대화 시작 때 함께 넣는 모범답안 수 */
 const MODEL_ANSWERS = 4;
+/** 답을 만드는 동안 "살아 있음" 신호를 보내는 간격(밀리초). 연결이 조용해서 끊기는 것을 막고, 화면이 서버가 일하는 중인지 알게 한다 */
+const BEAT_MS = 10_000;
+/** 이 시간 안에 신호가 있었으면 "아직 답을 만드는 중"으로 보고 이어서 요청을 받지 않는다(밀리초) */
+const BUSY_MS = 30_000;
 // ─────────────────────────────────
 
 const sb = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '');
@@ -59,7 +63,7 @@ const json = (body: unknown, status = 200) =>
 type Cfg = { law: boolean; data: boolean; mcp: boolean; web: boolean; jl?: boolean };
 type FileRef = { file_id?: string; text?: string; name: string; kind: 'pdf' | 'image' | 'text' };
 type Turn = { role: 'user' | 'assistant'; text: string; files?: string[]; fileIdx?: number[]; extra?: string; at: string; stop?: string };
-type Pending = { msgs: Anthropic.Beta.BetaMessageParam[]; text: string; n: number; container?: string; opened?: number };
+type Pending = { msgs: Anthropic.Beta.BetaMessageParam[]; text: string; n: number; container?: string; opened?: number; paused?: boolean };
 type Chat = { id: string; user_id: string; mode: string; title: string; turns: Turn[]; files: FileRef[]; cfg: Cfg; pending: Pending | null };
 
 /** 서버 전용 키 읽기 */
@@ -170,7 +174,9 @@ async function answer(client: Anthropic, keys: Keys, chat: Chat, send: (ev: stri
     await save(chat, { turns: chat.turns, pending: null });
     send('done', { stop, text });
   };
-  const pause = async () => { await save(chat, { pending }); send('continue', {}); };
+  // 멈춘 표시(paused)가 있어야 화면의 "이어서" 요청을 바로 받는다
+  const pause = async () => { pending.paused = true; await save(chat, { pending }); send('continue', {}); };
+  pending.paused = false;
 
   // 도구 구성을 바꿔 가며 시도할 순서 (연결 문제로 요청이 거절되면 그 도구를 빼고 다시 한다)
   const variants: Cfg[] = [chat.cfg];
@@ -386,6 +392,11 @@ async function roomAnswer(req: Request, me: { id: string; name: string }, body: 
   return json({ ok: true, chat_id: chat.id, message_id: msg.id });
 }
 
+/** 요청한 쪽 연결이 끊겨도 이 작업이 끝날 때까지 서버가 꺼지지 않게 한다 */
+function keepAlive(p: Promise<unknown>) {
+  try { (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil?.(p); } catch { /* 없는 환경 */ }
+}
+
 /** 오류를 화면에 보여 줄 문구로 */
 function explain(e: unknown): { code: string; msg: string } {
   if (e instanceof Anthropic.AuthenticationError) return { code: 'bad_key', msg: 'AI 키가 올바르지 않습니다. 관리자 화면 "AI·API 키"에서 다시 넣어 주세요.' };
@@ -429,16 +440,21 @@ Deno.serve(async (req: Request) => {
     await sb.from('ai_chats').delete().eq('id', c.id);
     return json({ ok: true });
   }
-  if (action === 'room') return roomAnswer(req, me, body, keys, client, started);
+  if (action === 'room') { const p = roomAnswer(req, me, body, keys, client, started); keepAlive(p); return p; }
   if (action !== 'chat') return json({ error: '모르는 요청입니다' }, 400);
 
   // ---------- 대화 ----------
   const cont = body.cont === true;
   let chat: Chat;
   if (body.chat_id) {
-    const { data: c } = await sb.from('ai_chats').select('id,user_id,mode,title,turns,files,cfg,pending').eq('id', String(body.chat_id)).maybeSingle();
+    const { data: c } = await sb.from('ai_chats').select('id,user_id,mode,title,turns,files,cfg,pending,updated_at').eq('id', String(body.chat_id)).maybeSingle();
     if (!c || c.user_id !== me.id) return json({ error: '대화를 찾지 못했습니다' }, 404);
     chat = c as Chat;
+    // 서버가 아직 이 대화의 답을 만드는 중이면 겹쳐서 돌리지 않는다 (연결이 끊긴 화면이 다시 부른 경우)
+    const p0 = chat.pending;
+    if (p0 && !p0.paused && Date.now() - new Date(String((c as { updated_at?: string }).updated_at ?? 0)).getTime() < BUSY_MS) {
+      return json({ busy: true, error: '아직 답을 만드는 중입니다. 잠시 뒤 대화 목록에서 확인해 주세요.', chat_id: chat.id }, 409);
+    }
   } else {
     if (cont) return json({ error: '이어 갈 대화가 없습니다' }, 400);
     const cfg: Cfg = { law: !!keys.lawOc, data: !!keys.dataKey, mcp: !!keys.mcpToken, web: true, jl: true };
@@ -493,24 +509,35 @@ Deno.serve(async (req: Request) => {
   const db = userDb(req);
   const enc = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
-    async start(controller) {
+    start(controller) {
       let open = true;
-      // 화면이 닫혀도 답은 끝까지 만들어 저장한다
-      const send = (ev: string, data: unknown) => {
+      const raw = (text: string) => {
         if (!open) return;
-        try { controller.enqueue(enc.encode(`event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`)); } catch { open = false; }
+        try { controller.enqueue(enc.encode(text)); } catch { open = false; }
       };
+      const send = (ev: string, data: unknown) => raw(`event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`);
       send('chat', { chat_id: chat.id, title: chat.title, sofar: cont ? chat.pending!.text : '' });
-      try {
-        await answer(client, keys, chat, send, started, db);
-      } catch (e) {
-        console.error('ai 오류', e);
-        const x = explain(e);
-        // 만들던 답은 버리고, 질문은 남겨 둔다(다시 보내기 쉽게)
-        await save(chat, { pending: null });
-        send('error', x);
-      }
-      try { controller.close(); } catch { /* 이미 닫힘 */ }
+      // 살아 있음 신호: 화면 쪽 연결을 붙잡아 두고, 대화의 고친 시각을 갱신해 "일하는 중"임을 남긴다
+      const beat = setInterval(() => {
+        raw(': ping\n\n');
+        sb.from('ai_chats').update({ updated_at: new Date().toISOString() }).eq('id', chat.id).then(() => {}, () => {});
+      }, BEAT_MS);
+      const work = (async () => {
+        try {
+          await answer(client, keys, chat, send, started, db);
+        } catch (e) {
+          console.error('ai 오류', e);
+          const x = explain(e);
+          // 만들던 답은 버리고, 질문은 남겨 둔다(다시 보내기 쉽게)
+          await save(chat, { pending: null });
+          send('error', x);
+        } finally {
+          clearInterval(beat);
+          try { controller.close(); } catch { /* 이미 닫힘 */ }
+        }
+      })();
+      // 화면이 닫히거나 연결이 끊겨도 답은 끝까지 만들어 저장한다
+      keepAlive(work);
     },
   });
   return new Response(stream, { headers: { ...CORS, 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no' } });

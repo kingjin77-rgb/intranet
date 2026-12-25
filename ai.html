@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=9.1.0">
+<link rel="stylesheet" href="style.css?v=9.1.1">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=9.1.0"></script>
-<script src="app.js?v=9.1.0"></script>
-<script src="xmas.js?v=9.1.0"></script>
+<script src="config.js?v=9.1.1"></script>
+<script src="app.js?v=9.1.1"></script>
+<script src="xmas.js?v=9.1.1"></script>
 </head>
 <body>
 <main class="container ai-page">
@@ -128,22 +128,6 @@
       headers: { authorization: `Bearer ${token}`, apikey: cfg.SUPABASE_ANON_KEY, 'content-type': 'application/json' },
       body: JSON.stringify(body),
     });
-  }
-  // 답이 조각으로 온다: 조각마다 on(이름, 내용)을 부른다
-  async function readEvents(res, on) {
-    const reader = res.body.getReader(), dec = new TextDecoder();
-    let buf = '';
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buf += dec.decode(value, { stream: true });
-      let k;
-      while ((k = buf.indexOf('\n\n')) >= 0) {
-        const block = buf.slice(0, k); buf = buf.slice(k + 2);
-        const ev = (block.match(/^event: (.*)$/m) || [])[1], d = (block.match(/^data: (.*)$/m) || [])[1];
-        if (ev && d) { try { on(ev, JSON.parse(d)); } catch (e) { console.error(e); } }
-      }
-    }
   }
 
   // ---------- 화면 ----------
@@ -265,11 +249,19 @@
       if (error) return toast(errMsg(error), true);
       return loadChats();
     }
-    const { data, error } = await sb.from('ai_chats').select('id,user_id,mode,title,turns,pending').eq('id', id).maybeSingle();
+    const { data, error } = await sb.from('ai_chats').select('id,user_id,mode,title,turns,pending:pending->>n').eq('id', id).maybeSingle();
     if (error || !data) return toast('대화를 열지 못했습니다', true);
+    const unfinished = !!data.pending && data.user_id === me.id;
+    delete data.pending;                       // 만들던 답의 속 내용은 화면에서 쓰지 않는다
     chat = data; mode = data.mode;
     renderModes(); renderMsgs(); loadChats(); setForm();
     if (window.innerWidth < 900) $('side').hidden = true;
+    // 답을 받다가 끊긴 대화: 열면 이어서 받는다
+    if (unfinished && !busy && (chat.turns.at(-1) || {}).role === 'user') {
+      busy = true; setForm();
+      await run({ action: 'chat', chat_id: chat.id, cont: true });
+      busy = false; setForm();
+    }
   };
   function newChat() { chat = null; pending = []; renderFiles(); renderModes(); renderMsgs(); setForm(); loadChats(); }
   $('newBtn').onclick = () => { if (!busy) newChat(); };
@@ -309,7 +301,7 @@
     const bodyEl = el.querySelector('.ai-body'), foot = el.querySelector('.ai-foot');
     foot.hidden = true;
     bodyEl.innerHTML = '<p class="muted ai-wait">생각하는 중…</p>';
-    let again = true, guard = 0, last = 0, streaming = true;
+    let last = 0, streaming = true;
     const paint = (force) => {
       const now = Date.now();
       if (!force && now - last < 120) return;
@@ -318,26 +310,12 @@
       $('msgs').scrollTop = $('msgs').scrollHeight;
     };
     try {
-      while (again && guard++ < 8) {
-        again = false;
-        const res = await api(body);
-        if (!(res.headers.get('content-type') || '').includes('event-stream')) {
-          const j = await res.json().catch(() => ({}));
-          if (j.done) break;
-          throw new Error(j.error || `서버 오류 (${res.status})`);
-        }
-        let err = null;
-        await readEvents(res, (ev, d) => {
-          if (ev === 'chat') { chat.id = d.chat_id; chat.title = d.title; if (d.sofar) live.text = d.sofar; }
-          else if (ev === 'delta') { live.text += d.t; paint(false); }
-          else if (ev === 'status') { const w = $('aiWait') || bodyEl.querySelector('.ai-wait'); if (w) w.textContent = d.t; }
-          else if (ev === 'continue') { again = true; }
-          else if (ev === 'done') { live.text = d.text; }
-          else if (ev === 'error') { err = d.msg; }
-        });
-        if (err) throw new Error(err);
-        body = { action: 'chat', chat_id: chat.id, cont: true };
-      }
+      // 이어서 부르기와, 연결이 끊겼을 때 저장된 답을 다시 받아 오는 일은 App.aiAsk 가 맡는다
+      await App.aiAsk(body, {
+        chat: (d) => { chat.id = d.chat_id; chat.title = d.title; },
+        text: (t) => { live.text = t; paint(false); },
+        status: (t) => { if (!$('aiWait')) paint(true); const w = $('aiWait') || bodyEl.querySelector('.ai-wait'); if (w) w.textContent = t; },
+      });
       if (!live.text.trim()) live.text = '(답을 받지 못했습니다. 다시 보내 주세요.)';
     } catch (e) {
       chat.turns.pop();
