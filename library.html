@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=8.5.0">
+<link rel="stylesheet" href="style.css?v=9.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=8.5.0"></script>
-<script src="app.js?v=8.5.0"></script>
-<script src="xmas.js?v=8.5.0"></script>
+<script src="config.js?v=9.0.0"></script>
+<script src="app.js?v=9.0.0"></script>
+<script src="xmas.js?v=9.0.0"></script>
 </head>
 <body>
 <main class="container">
@@ -106,7 +106,7 @@
         <div class="meta"><span class="badge none">${esc(i.category)}</span>${i.memo ? `<span>${esc(i.memo)}</span>` : ''}<span>${esc(i.file_name)} ${fmtSize(i.file_size)}</span></div>
       </div>
       <div class="lib-actions">
-        <button class="btn sm" data-act="down">⬇️ 받기</button>
+        <button class="btn sm" data-act="down">받기</button>
         ${own(i)}
       </div>
     </div>`; }).join('');

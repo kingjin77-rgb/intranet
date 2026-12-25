@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=8.5.0">
+<link rel="stylesheet" href="style.css?v=9.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=8.5.0"></script>
-<script src="app.js?v=8.5.0"></script>
-<script src="xmas.js?v=8.5.0"></script>
+<script src="config.js?v=9.0.0"></script>
+<script src="app.js?v=9.0.0"></script>
+<script src="xmas.js?v=9.0.0"></script>
 </head>
 <body>
 <main class="container" style="max-width:820px">
@@ -57,11 +57,11 @@
     document.getElementById('nSubmit').textContent = t ? `올리기 (${App.teamName(t)}·관리자에게 알림)` : '올리기 (전 직원 알림)';
   };
   if (teams && isAdmin) {
-    target = await App.visPicker(tBox, { label: '대상', allLabel: '📢 전체 공지', teamWord: ' 공지' });
+    target = await App.visPicker(tBox, { label: '대상', allLabel: '전체 공지', teamWord: ' 공지' });
     tBox.addEventListener('click', () => setTimeout(paintSubmit));
   } else if (myTeam) {
     tBox.hidden = false;
-    tBox.innerHTML = `<span class="vis-label">대상</span><span class="badge team-badge">🔒 ${esc(App.teamName(me.team_id))} 공지</span><span class="vis-hint muted">팀원과 관리자(대표·변호사님)에게만 보이고 알림이 갑니다. 전체 공지는 관리자만 쓸 수 있습니다.</span>`;
+    tBox.innerHTML = `<span class="vis-label">대상</span><span class="badge team-badge">${esc(App.teamName(me.team_id))} 공지</span><span class="vis-hint muted">팀원과 관리자(대표·변호사님)에게만 보이고 알림이 갑니다. 전체 공지는 관리자만 쓸 수 있습니다.</span>`;
   }
   const members = await App.loadMembers();
   const nameOf = Object.fromEntries(members.map(m => [m.id, m.name]));
@@ -89,15 +89,15 @@
       const unread = others.filter(m => !readBy.some(r => r.user_id === m.id));
       return `<article class="card notice-item${open ? ' open' : ''}" id="n-${n.id}" data-id="${n.id}">
         <button class="notice-head" data-act="toggle" aria-expanded="${open}">
-          <span class="notice-title">${n.pinned ? '📌 ' : ''}${esc(n.title)}</span>
+          <span class="notice-title">${n.pinned ? '' : ''}${esc(n.title)}</span>
           ${App.teamBadge(n.team_id)}
           ${iRead ? '' : '<span class="badge pending">안 읽음</span>'}
           ${isAdmin ? `<span class="badge none">읽음 ${others.length - unread.length}/${others.length}</span>` : ''}
           <span class="when">${esc(nameOf[n.created_by] || '')} · ${fmtDate(n.created_at)}</span>
         </button>
         ${open ? `<div class="notice-body">${esc(n.body || '')}</div>
-          ${isAdmin || n.created_by === me.id ? `<p class="muted" style="margin-top:12px">${unread.length ? `아직 안 읽은 사람: ${unread.map(m => esc(m.name)).join(', ')}` : '모두 읽었습니다 ✅'}</p>
-            <div class="btn-row"><button class="btn ghost sm" data-act="pin">${n.pinned ? '고정 해제' : '📌 고정'}</button><button class="btn ghost sm" data-act="del" style="color:var(--bad)">삭제</button></div>` : ''}` : ''}
+          ${isAdmin || n.created_by === me.id ? `<p class="muted" style="margin-top:12px">${unread.length ? `아직 안 읽은 사람: ${unread.map(m => esc(m.name)).join(', ')}` : '모두 읽었습니다'}</p>
+            <div class="btn-row"><button class="btn ghost sm" data-act="pin">${n.pinned ? '고정 해제' : '고정'}</button><button class="btn ghost sm" data-act="del" style="color:var(--bad)">삭제</button></div>` : ''}` : ''}
       </article>`;
     }).join('');
   }
@@ -137,7 +137,7 @@
       ...(target.get() === undefined ? {} : { team_id: target.get() }),
     });
     if (error) return toast(errMsg(error), true);
-    App.sendMail(form.querySelector('[type=submit]'), { label: target.get() ? `📢 ${App.teamName(target.get())}에 전달` : '📢 전 직원에게 전달' });
+    App.sendMail(form.querySelector('[type=submit]'), { label: target.get() ? `${App.teamName(target.get())}에 전달` : '전 직원에게 전달' });
     form.reset(); form.hidden = true; toast('공지를 올렸습니다.'); load();
   };
   await load();

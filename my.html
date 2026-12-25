@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=8.5.0">
+<link rel="stylesheet" href="style.css?v=9.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=8.5.0"></script>
-<script src="app.js?v=8.5.0"></script>
-<script src="xmas.js?v=8.5.0"></script>
+<script src="config.js?v=9.0.0"></script>
+<script src="app.js?v=9.0.0"></script>
+<script src="xmas.js?v=9.0.0"></script>
 </head>
 <body>
 <main class="container">
@@ -94,7 +94,7 @@
   let myDocs = [], privOnly = false;
   function drawDocs() {
     const list = privOnly ? myDocs.filter(d => d.viewers && d.viewers.length) : myDocs;
-    set('docs', list.length ? list.slice(0, 8).map(d => `<li><a href="doc.html?id=${encodeURIComponent(d.id)}">${d.kind === 'form' ? App.navIcon('📝') : fileIcon(d.file_type, d.file_name)} ${esc(d.title)}</a>
+    set('docs', list.length ? list.slice(0, 8).map(d => `<li><a href="doc.html?id=${encodeURIComponent(d.id)}">${d.kind === 'form' ? fileIcon('form') : fileIcon(d.file_type, d.file_name)} ${esc(d.title)}</a>
       <span class="when">${App.accessBadge(d)} ${statusBadge(d.status)} · ${fmtDate(d.created_at)}</span></li>`).join('')
       : empty(privOnly ? '지정한 사람만 보는 문서가 없습니다' : '올린 문서가 없습니다'), list.length);
   }
@@ -124,7 +124,7 @@
     const docs = rows(d).filter(x => x.is_latest !== false);
     const turnIds = new Set(rows(st).filter(s => s.approver_id === uid && s.state === 'current').map(s => s.doc_id));
     const turn = docs.filter(x => turnIds.has(x.id));
-    set('turn', turn.length ? turn.slice(0, 8).map(x => `<li><a href="doc.html?id=${encodeURIComponent(x.id)}">${x.kind === 'form' ? App.navIcon('📝') : fileIcon(x.file_type, x.file_name)} ${esc(x.title)}</a>
+    set('turn', turn.length ? turn.slice(0, 8).map(x => `<li><a href="doc.html?id=${encodeURIComponent(x.id)}">${x.kind === 'form' ? fileIcon('form') : fileIcon(x.file_type, x.file_name)} ${esc(x.title)}</a>
       <span class="when">${x.due_date ? App.dueBadge(x.due_date) + ' ' : ''}${esc(x.uploader_name || '')} · ${fmtDate(x.created_at)}</span></li>`).join('') : empty('컨펌할 문서가 없습니다'), turn.length);
     $('nTurn').textContent = turn.length;
     myDocs = docs.filter(x => x.uploader_id === uid);

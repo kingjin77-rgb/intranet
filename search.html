@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=8.5.0">
+<link rel="stylesheet" href="style.css?v=9.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=8.5.0"></script>
-<script src="app.js?v=8.5.0"></script>
-<script src="xmas.js?v=8.5.0"></script>
+<script src="config.js?v=9.0.0"></script>
+<script src="app.js?v=9.0.0"></script>
+<script src="xmas.js?v=9.0.0"></script>
 </head>
 <body>
 <main class="container" style="max-width:860px">
@@ -56,31 +56,31 @@
     document.getElementById('results').innerHTML = '<p class="muted">검색 중…</p>';
     const like = `%${q}%`;
     const jobs = [
-      ['docs', '📄 문서', sb.from('document_summary').select('id,title,description,file_name,file_type,kind,uploader_name,created_at,case_name')
+      ['docs', '문서', sb.from('document_summary').select('id,title,description,file_name,file_type,kind,uploader_name,created_at,case_name')
         .or(`title.ilike.${like},description.ilike.${like},file_name.ilike.${like}`).order('created_at', { ascending: false }).limit(LIMIT),
-        r => ({ href: `doc.html?id=${encodeURIComponent(r.id)}`, icon: r.kind === 'form' ? '📝' : fileIcon(r.file_type, r.file_name), title: r.title,
-                body: r.description || r.file_name, meta: [r.case_name && '⚖️ ' + r.case_name, r.uploader_name, fmtDate(r.created_at)] })],
-      ['comments', '💬 코멘트', sb.from('comments').select('id,doc_id,body,created_at,profiles!comments_user_id_fkey(name),documents(title)').ilike('body', like).order('created_at', { ascending: false }).limit(LIMIT),
-        r => ({ href: `doc.html?id=${encodeURIComponent(r.doc_id)}`, icon: '💬', title: (r.documents && r.documents.title) || '문서', body: r.body,
+        r => ({ href: `doc.html?id=${encodeURIComponent(r.id)}`, icon: r.kind === 'form' ? fileIcon('form') : fileIcon(r.file_type, r.file_name), title: r.title,
+                body: r.description || r.file_name, meta: [r.case_name && '' + r.case_name, r.uploader_name, fmtDate(r.created_at)] })],
+      ['comments', '코멘트', sb.from('comments').select('id,doc_id,body,created_at,profiles!comments_user_id_fkey(name),documents(title)').ilike('body', like).order('created_at', { ascending: false }).limit(LIMIT),
+        r => ({ href: `doc.html?id=${encodeURIComponent(r.doc_id)}`, icon: '댓글', title: (r.documents && r.documents.title) || '문서', body: r.body,
                 meta: [r.profiles && r.profiles.name, fmtDate(r.created_at)] })],
     ];
-    if (v4) jobs.push(['chat', '🗨️ 채팅', sb.from('chat_messages').select('id,room_id,body,created_at,profiles(name),chat_rooms(kind,name)').ilike('body', like).is('deleted_at', null).order('created_at', { ascending: false }).limit(LIMIT),
-      r => ({ href: `chat.html#${r.room_id}`, icon: '🗨️', title: r.chat_rooms && r.chat_rooms.kind === 'all' ? '전체 채팅' : (r.chat_rooms && r.chat_rooms.name) || '1:1 대화', body: r.body,
+    if (v4) jobs.push(['chat', '채팅', sb.from('chat_messages').select('id,room_id,body,created_at,profiles(name),chat_rooms(kind,name)').ilike('body', like).is('deleted_at', null).order('created_at', { ascending: false }).limit(LIMIT),
+      r => ({ href: `chat.html#${r.room_id}`, icon: '채팅', title: r.chat_rooms && r.chat_rooms.kind === 'all' ? '전체 채팅' : (r.chat_rooms && r.chat_rooms.name) || '1:1 대화', body: r.body,
               meta: [r.profiles && r.profiles.name, fmtDate(r.created_at)] })]);
-    if (v2) jobs.push(['cases', '⚖️ 사건', sb.from('cases').select('id,name,client,court,case_no,memo,status').or(`name.ilike.${like},client.ilike.${like},case_no.ilike.${like},court.ilike.${like},memo.ilike.${like}`).limit(LIMIT),
-      r => ({ href: `case.html?id=${encodeURIComponent(r.id)}`, icon: '⚖️', title: r.name, body: [r.client, r.court, r.case_no].filter(Boolean).join(' · ') + (r.memo ? ' · ' + r.memo : ''),
+    if (v2) jobs.push(['cases', '사건', sb.from('cases').select('id,name,client,court,case_no,memo,status').or(`name.ilike.${like},client.ilike.${like},case_no.ilike.${like},court.ilike.${like},memo.ilike.${like}`).limit(LIMIT),
+      r => ({ href: `case.html?id=${encodeURIComponent(r.id)}`, icon: '사건', title: r.name, body: [r.client, r.court, r.case_no].filter(Boolean).join(' · ') + (r.memo ? ' · ' + r.memo : ''),
               meta: [r.status === 'closed' ? '종결' : '진행 중'] })]);
-    if (v2) jobs.push(['events', '📅 일정', sb.from('events').select('id,title,location,memo,starts_at').or(`title.ilike.${like},location.ilike.${like},memo.ilike.${like}`).order('starts_at', { ascending: false }).limit(LIMIT),
-      r => ({ href: 'calendar.html', icon: '📅', title: r.title, body: [r.location, r.memo].filter(Boolean).join(' · '), meta: [fmtDate(r.starts_at)] })]);
+    if (v2) jobs.push(['events', '일정', sb.from('events').select('id,title,location,memo,starts_at').or(`title.ilike.${like},location.ilike.${like},memo.ilike.${like}`).order('starts_at', { ascending: false }).limit(LIMIT),
+      r => ({ href: 'calendar.html', icon: '일정', title: r.title, body: [r.location, r.memo].filter(Boolean).join(' · '), meta: [fmtDate(r.starts_at)] })]);
     if (v3) {
-      jobs.push(['tasks', '📌 업무', sb.from('tasks').select('id,title,memo,status,due_date').or(`title.ilike.${like},memo.ilike.${like}`).order('created_at', { ascending: false }).limit(LIMIT),
-        r => ({ href: 'tasks.html', icon: r.status === 'done' ? '✅' : '📌', title: r.title, body: r.memo, meta: [r.due_date && '마감 ' + r.due_date] })]);
-      jobs.push(['notices', '📢 공지', sb.from('notices').select('id,title,body,created_at').or(`title.ilike.${like},body.ilike.${like}`).order('created_at', { ascending: false }).limit(LIMIT),
-        r => ({ href: `notices.html#${r.id}`, icon: '📢', title: r.title, body: r.body, meta: [fmtDate(r.created_at)] })]);
-      jobs.push(['consults', '📞 상담', sb.from('consultations').select('id,client_name,phone,summary,status,created_at').or(`client_name.ilike.${like},phone.ilike.${like},summary.ilike.${like}`).order('created_at', { ascending: false }).limit(LIMIT),
-        r => ({ href: 'consults.html', icon: '📞', title: r.client_name, body: [r.phone, r.summary].filter(Boolean).join(' · '), meta: [fmtDate(r.created_at)] })]);
-      jobs.push(['library', '📁 자료실', sb.from('templates').select('id,title,memo,file_name,category').or(`title.ilike.${like},memo.ilike.${like},file_name.ilike.${like}`).limit(LIMIT),
-        r => ({ href: 'library.html', icon: '📁', title: r.title, body: [r.category, r.file_name, r.memo].filter(Boolean).join(' · '), meta: [] })]);
+      jobs.push(['tasks', '업무', sb.from('tasks').select('id,title,memo,status,due_date').or(`title.ilike.${like},memo.ilike.${like}`).order('created_at', { ascending: false }).limit(LIMIT),
+        r => ({ href: 'tasks.html', icon: r.status === 'done' ? '완료' : '업무', title: r.title, body: r.memo, meta: [r.due_date && '마감 ' + r.due_date] })]);
+      jobs.push(['notices', '공지', sb.from('notices').select('id,title,body,created_at').or(`title.ilike.${like},body.ilike.${like}`).order('created_at', { ascending: false }).limit(LIMIT),
+        r => ({ href: `notices.html#${r.id}`, icon: '공지', title: r.title, body: r.body, meta: [fmtDate(r.created_at)] })]);
+      jobs.push(['consults', '상담', sb.from('consultations').select('id,client_name,phone,summary,status,created_at').or(`client_name.ilike.${like},phone.ilike.${like},summary.ilike.${like}`).order('created_at', { ascending: false }).limit(LIMIT),
+        r => ({ href: 'consults.html', icon: '상담', title: r.client_name, body: [r.phone, r.summary].filter(Boolean).join(' · '), meta: [fmtDate(r.created_at)] })]);
+      jobs.push(['library', '자료실', sb.from('templates').select('id,title,memo,file_name,category').or(`title.ilike.${like},memo.ilike.${like},file_name.ilike.${like}`).limit(LIMIT),
+        r => ({ href: 'library.html', icon: '자료', title: r.title, body: [r.category, r.file_name, r.memo].filter(Boolean).join(' · '), meta: [] })]);
     }
     const res = await Promise.all(jobs.map(j => j[2]));
     groups = jobs.map((j, i) => ({ key: j[0], label: j[1], items: (res[i].data || []).map(j[3]) })).filter(g => g.items.length);

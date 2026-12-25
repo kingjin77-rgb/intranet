@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=8.5.0">
+<link rel="stylesheet" href="style.css?v=9.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=8.5.0"></script>
-<script src="app.js?v=8.5.0"></script>
-<script src="xmas.js?v=8.5.0"></script>
+<script src="config.js?v=9.0.0"></script>
+<script src="app.js?v=9.0.0"></script>
+<script src="xmas.js?v=9.0.0"></script>
 </head>
 <body>
 <main class="container">
@@ -136,8 +136,8 @@
   sb.from('document_summary').select('*').order('created_at', { ascending: false }).then(({ data }) => {
     const docs = (data || []).filter(d => d.is_latest !== false);
     const turn = docs.filter(d => d.current_approver_id === me.id);
-    set('turn', turn.length ? turn.slice(0, 6).map(d => `<li><a href="doc.html?id=${encodeURIComponent(d.id)}">${d.kind === 'form' ? '📝' : fileIcon(d.file_type, d.file_name)} ${esc(d.title)}</a>
-      <span class="when">${d.due_date ? App.dueBadge(d.due_date) + ' ' : ''}${esc(d.uploader_name || '')} · ${fmtDate(d.created_at)}</span></li>`).join('') : empty('컨펌할 문서가 없습니다 👍'), turn.length);
+    set('turn', turn.length ? turn.slice(0, 6).map(d => `<li><a href="doc.html?id=${encodeURIComponent(d.id)}">${d.kind === 'form' ? fileIcon('form') : fileIcon(d.file_type, d.file_name)} ${esc(d.title)}</a>
+      <span class="when">${d.due_date ? App.dueBadge(d.due_date) + ' ' : ''}${esc(d.uploader_name || '')} · ${fmtDate(d.created_at)}</span></li>`).join('') : empty('컨펌할 문서가 없습니다'), turn.length);
     drawDash(docs, turn);
     set('recent', docs.length ? docs.slice(0, 6).map(d => `<li><a href="doc.html?id=${encodeURIComponent(d.id)}">${esc(d.title)}</a>
       <span class="when">${statusBadge(d.status)}</span></li>`).join('') : empty('아직 문서가 없습니다'));
@@ -160,7 +160,7 @@
   function drawDash(docs, turn) {
     countUp(document.getElementById('kTurn'), turn.length);
     const late = turn.filter(d => d.due_date && d.due_date < today).length;
-    document.getElementById('kTurnSub').innerHTML = late ? `<span class="bad-text">기한 지남 ${late}</span>` : turn.length ? '바로 처리해 주세요' : '모두 처리했어요 👍';
+    document.getElementById('kTurnSub').innerHTML = late ? `<span class="bad-text">기한 지남 ${late}</span>` : turn.length ? '바로 처리해 주세요' : '모두 처리했습니다';
     // 최근 14일 등록 수
     const days = [...Array(14)].map((_, i) => { const d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - 13 + i); return d; });
     const per = days.map(d => docs.filter(x => { const c = new Date(x.created_at); return c >= d && c < new Date(+d + DAY); }).length);
@@ -213,7 +213,7 @@
     const mine = tasks.filter(x => x.assignee_id === me.id && x.status !== 'done');
     countUp(document.getElementById('kTask'), mine.length);
     const lateN = mine.filter(x => x.due_date && x.due_date < today).length;
-    document.getElementById('kTaskSub').innerHTML = lateN ? `<span class="bad-text">마감 지남 ${lateN}</span>` : mine.length ? `진행 ${mine.filter(x => x.status === 'doing').length}` : '할 일 없음 🎉';
+    document.getElementById('kTaskSub').innerHTML = lateN ? `<span class="bad-text">마감 지남 ${lateN}</span>` : mine.length ? `진행 ${mine.filter(x => x.status === 'doing').length}` : '할 일 없음';
     const by = {};
     tasks.forEach(x => { if (!x.assignee_id) return; const r = by[x.assignee_id] = by[x.assignee_id] || { open: 0, done: 0 };
       if (x.status !== 'done') r.open++; else if (!x.done_at || now - new Date(x.done_at) < 30 * DAY) r.done++; });
@@ -245,9 +245,9 @@
     const list = (data || []).sort((a, b) => (a.due_date || '9999') < (b.due_date || '9999') ? -1 : 1);
     set('tasks', list.length ? list.slice(0, 7).map(t => {
       const late = t.due_date && t.due_date < today;
-      return `<li><a href="tasks.html">${t.status === 'doing' ? '🔄' : '⬜'} ${esc(t.title)}</a>
+      return `<li><a href="tasks.html">${t.status === 'doing' ? '<span class="badge pending">진행</span> ' : ''}${esc(t.title)}</a>
         <span class="when${late ? ' bad-text' : ''}">${t.due_date ? (late ? '마감 지남 ' : '') + App.ddayDate(t.due_date) : '마감 없음'}</span></li>`;
-    }).join('') : empty('남은 할 일이 없습니다 🎉'), list.length);
+    }).join('') : empty('남은 할 일이 없습니다'), list.length);
   });
   // 안 읽은 공지
   Promise.all([
@@ -256,7 +256,7 @@
   ]).then(([n, r]) => {
     const read = new Set((r.data || []).map(x => x.notice_id));
     const list = (n.data || []).filter(x => !read.has(x.id) && x.created_by !== me.id);
-    set('notices', list.length ? list.slice(0, 5).map(x => `<li><a href="notices.html#${x.id}">${x.pinned ? '📌 ' : ''}${esc(x.title)}</a>
+    set('notices', list.length ? list.slice(0, 5).map(x => `<li><a href="notices.html#${x.id}">${x.pinned ? '<span class="badge none">고정</span> ' : ''}${esc(x.title)}</a>
       <span class="when">${fmtDate(x.created_at)}</span></li>`).join('') : empty('새 공지가 없습니다'), list.length);
   });
   // 연락할 상담 (후속일 3일 안 또는 지남)
@@ -294,9 +294,9 @@
     const draw = async () => {
       const { data } = await sb.from('attendance').select('*').eq('user_id', me.id).eq('work_date', App.ymdLocal(new Date())).maybeSingle();
       btn.hidden = false;
-      if (!data || !data.check_in) { btn.textContent = '🕘 출근'; btn.dataset.act = 'in'; btn.className = 'btn sm clock-quick'; }
-      else if (!data.check_out) { btn.textContent = `🏠 퇴근 (${hm(data.check_in)} 출근)`; btn.dataset.act = 'out'; btn.className = 'btn ghost sm clock-quick'; }
-      else { btn.textContent = `✔ ${hm(data.check_in)}~${hm(data.check_out)}`; btn.dataset.act = 'out'; btn.className = 'btn ghost sm clock-quick'; }
+      if (!data || !data.check_in) { btn.textContent = '출근'; btn.dataset.act = 'in'; btn.className = 'btn sm clock-quick'; }
+      else if (!data.check_out) { btn.textContent = `퇴근 (${hm(data.check_in)} 출근)`; btn.dataset.act = 'out'; btn.className = 'btn ghost sm clock-quick'; }
+      else { btn.textContent = `${hm(data.check_in)}~${hm(data.check_out)}`; btn.dataset.act = 'out'; btn.className = 'btn ghost sm clock-quick'; }
     };
     btn.onclick = async () => {
       const { error } = await sb.rpc('clock', { p_action: btn.dataset.act });
