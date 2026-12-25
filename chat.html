@@ -12,13 +12,13 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=8.4.0">
+<link rel="stylesheet" href="style.css?v=8.5.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=8.4.0"></script>
-<script src="app.js?v=8.4.0"></script>
-<script src="xmas.js?v=8.4.0"></script>
-<script src="video.js?v=8.4.0"></script>
-<script src="stickers.js?v=8.4.0"></script>
+<script src="config.js?v=8.5.0"></script>
+<script src="app.js?v=8.5.0"></script>
+<script src="xmas.js?v=8.5.0"></script>
+<script src="video.js?v=8.5.0"></script>
+<script src="stickers.js?v=8.5.0"></script>
 </head>
 <body class="chat-page">
 <main class="chat-wrap" id="wrap">
@@ -46,12 +46,14 @@
     </div>
     <div class="chat-msgs" id="msgs" hidden></div>
     <form class="chat-input" id="sendForm" hidden>
+      <div class="chat-ai-bar" id="aiWait" hidden><span class="ai-dots"><i></i><i></i><i></i></span> AI 도우미가 답을 쓰고 있습니다. 1~2분 걸릴 수 있습니다.</div>
+      <div class="chat-ai-bar hint" id="aiHint" hidden>AI 답은 <b>이 방 모두에게</b> 보입니다 · 참고용 초안 · 하루 횟수에서 1회 차감</div>
       <div class="xc-files" id="pendingFiles"></div>
       <div class="chat-input-row">
         <label class="xc-tool" id="attachBtn" title="파일·사진 (5개까지, Ctrl+V·끌어다 놓기)">📎<input type="file" id="fileInput" multiple hidden></label>
         <button type="button" class="xc-tool" id="emojiBtn" title="이모지">😊</button>
         <button type="button" class="xc-tool stk-btn" id="stkBtn" title="뚱철이 이모티콘"><img src="stickers/ddung/heumut.webp" alt="이모티콘"></button>
-        <textarea id="msgBody" rows="1" maxlength="4000" placeholder="메시지 입력" title="Enter 보내기 · Shift+Enter 줄바꿈"></textarea>
+        <textarea id="msgBody" rows="1" maxlength="4000" placeholder="메시지 입력 · @AI 질문" title="Enter 보내기 · Shift+Enter 줄바꿈 · '@AI 질문'이라고 쓰면 AI 도우미가 이 방에 답합니다"></textarea>
         <button class="xc-post" type="submit" id="sendBtn">보내기</button>
       </div>
       <div class="xc-emoji chat-emoji" id="emojiPanel" hidden></div>
@@ -241,6 +243,7 @@
       room = data;
     }
     current = room;
+    try { aiHint(); } catch { /* 첫 화면을 그리는 중 */ }
     window.__chatRoom = id;
     if (!fromHash && location.hash !== '#' + id) history.replaceState(null, '', '#' + id);
     wrap.classList.add('room-open');
@@ -289,31 +292,34 @@
         prev = null;
       }
       const next = msgs[i + 1];
-      const sameAsPrev = prev && prev.user_id === m.user_id && d - new Date(prev.created_at) < 3 * 60 * 1000;
-      const lastOfRun = !next || next.user_id !== m.user_id || new Date(next.created_at) - d >= 3 * 60 * 1000
+      const ai = !!m.ai;
+      const sameAsPrev = prev && prev.user_id === m.user_id && !!prev.ai === ai && d - new Date(prev.created_at) < 3 * 60 * 1000;
+      const lastOfRun = !next || next.user_id !== m.user_id || !!next.ai !== ai || new Date(next.created_at) - d >= 3 * 60 * 1000
         || new Date(next.created_at).toDateString() !== d.toDateString();
-      const mine = m.user_id === me.id;
+      const mine = m.user_id === me.id && !ai;
+      const canDel = m.user_id === me.id && !m.deleted_at;   // AI 답은 질문한 사람이 지울 수 있다
       const n = unreadCount(m);
       const files = Array.isArray(m.attachments) ? m.attachments : [];
-      const st = !m.deleted_at && !files.length && window.Stickers ? Stickers.find(m.body) : null;
+      const st = !ai && !m.deleted_at && !files.length && window.Stickers ? Stickers.find(m.body) : null;
       if (st && !stkSeen.has(m.id)) stkSeen.set(m.id, Date.now() - d < 10 * 60 * 1000 ? Date.now() : 0);
       const stAge = st ? Date.now() - stkSeen.get(m.id) : 0;
       const stPlay = st && stAge < STK_PLAY_MS;
       const content = m.deleted_at ? '<span class="chat-deleted">삭제된 메시지입니다</span>'
         : st ? Stickers.html(st, stPlay).replace('<span ', `<span style="--d:-${stPlay ? stAge : 0}ms" `)
-        : `${m.body ? `<div class="chat-text">${fmtBody(m.body)}</div>` : ''}
+        : `${m.body ? `<div class="chat-text">${fmtBody(m.body)}</div>` : ''}${ai ? '<div class="chat-ai-foot">참고용 초안 · 최종 판단은 담당 변호사님</div>' : ''}
            ${files.filter(isImage).map(f => `<button type="button" class="chat-img" data-act="img" data-path="${esc(f.path)}" data-name="${esc(f.name)}"><img alt="${esc(f.name)}" data-src="${esc(f.path)}"></button>`).join('')}
            ${files.filter(f => App.isVideo(f)).map(f => `<video class="chat-video" controls playsinline preload="metadata" data-vsrc="${esc(f.path)}" title="${esc(f.name)}"></video>`).join('')}
            ${files.filter(f => !isImage(f) && !App.isVideo(f)).map(f => `<button type="button" class="xc-file" data-act="file" data-path="${esc(f.path)}" data-name="${esc(f.name)}"><span>${fileIcon(f.type, f.name)}</span><span class="nm">${esc(f.name)}</span><span class="sz">${fmtSize(f.size)}</span><span>⬇</span></button>`).join('')}`;
-      html = `<div class="msg${mine ? ' mine' : ''}${sameAsPrev ? ' cont' : ''}" data-id="${m.id}">
-        ${mine ? '' : `<span class="msg-av">${sameAsPrev ? '' : avatar(m.user_id, true)}</span>`}
+      html = `<div class="msg${mine ? ' mine' : ''}${ai ? ' ai' : ''}${sameAsPrev ? ' cont' : ''}" data-id="${m.id}">
+        ${mine ? '' : `<span class="msg-av">${sameAsPrev ? '' : ai ? '<span class="chat-ai-av" aria-hidden="true">AI</span>' : avatar(m.user_id, true)}</span>`}
         <div class="msg-col">
-          ${!mine && !sameAsPrev && current.kind !== 'dm' ? `<div class="msg-name">${esc(nameOf(m.user_id))}</div>` : ''}
+          ${ai ? (sameAsPrev ? '' : `<div class="msg-name">AI 도우미 <span class="chat-ai-by">· ${esc(nameOf(m.user_id))}님 질문</span></div>`)
+               : !mine && !sameAsPrev && current.kind !== 'dm' ? `<div class="msg-name">${esc(nameOf(m.user_id))}</div>` : ''}
           <div class="msg-line">
-            <div class="bubble${m.deleted_at ? ' del' : ''}${st ? ' stk-bubble' : ''}" ${mine && !m.deleted_at ? 'data-act="menu"' : ''}>${content}</div>
-            <div class="msg-meta" ${mine && !m.deleted_at ? 'data-act="menu" title="눌러서 삭제"' : ''}>${n && !m.deleted_at ? `<span class="msg-unread">${n}</span>` : ''}${lastOfRun ? `<span>${fmtTime(m.created_at)}</span>` : ''}</div>
+            <div class="bubble${m.deleted_at ? ' del' : ''}${st ? ' stk-bubble' : ''}" ${canDel ? 'data-act="menu"' : ''}>${content}</div>
+            <div class="msg-meta" ${canDel ? 'data-act="menu" title="눌러서 삭제"' : ''}>${n && !m.deleted_at ? `<span class="msg-unread">${n}</span>` : ''}${lastOfRun ? `<span>${fmtTime(m.created_at)}</span>` : ''}</div>
           </div>
-          ${mine && !m.deleted_at ? '<button type="button" class="msg-del" data-act="del" hidden>삭제</button>' : ''}
+          ${canDel ? '<button type="button" class="msg-del" data-act="del" hidden>삭제</button>' : ''}
         </div>
       </div>`;
       parts.push(['m' + m.id, html]);
@@ -483,6 +489,39 @@
   };
   document.addEventListener('click', (e) => { if (!e.target.closest('#stkPanel, #stkBtn')) stkPanel.hidden = true; });
 
+  // ---------- @AI: 채팅방에서 AI 도우미에게 묻기 ----------
+  // "@AI 질문" 꼴이면 질문만 돌려준다 (아니면 null)
+  const aiQuestion = (t) => { const m = /^[@＠]\s*ai(?:[\s,:：]+|$)([\s\S]*)/i.exec(String(t || '').trim()); return m ? m[1].trim() : null; };
+  const aiBusy = new Map();   // 방 id → 답을 기다리는 질문 수
+  function aiHint() {
+    document.getElementById('aiHint').hidden = aiQuestion(ta.value) === null;
+    document.getElementById('aiWait').hidden = !(current && aiBusy.get(current.id));
+  }
+  ta.addEventListener('input', aiHint);
+  async function askAi(room, q) {
+    if (!q) return toast('"@AI" 뒤에 질문을 적어 주세요. 예) @AI 지체상금은 언제부터 받을 수 있나요?', true);
+    aiBusy.set(room.id, (aiBusy.get(room.id) || 0) + 1); aiHint();
+    try {
+      const { data } = await sb.auth.getSession();
+      const cfg = window.INTRANET_CONFIG;
+      const r = await fetch(`${cfg.SUPABASE_URL}/functions/v1/ai`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${data && data.session ? data.session.access_token : ''}`, apikey: cfg.SUPABASE_ANON_KEY, 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'room', room_id: room.id, text: q }),
+      });
+      const j = await r.json().catch(() => ({}));
+      // 실패는 질문한 사람에게만 알린다 (방에는 아무것도 올리지 않는다)
+      if (!r.ok || j.error) toast('AI 도우미: ' + (j.error === '모르는 요청입니다' ? '채팅방 AI 는 아직 준비하고 있습니다.' : j.error || '답하지 못했습니다. 잠시 뒤에 다시 해 주세요.'), true);
+      else if (current && current.id === room.id) await loadMessages();
+    } catch {
+      toast('AI 도우미에 연결하지 못했습니다. 잠시 뒤에 다시 해 주세요.', true);
+    } finally {
+      const n = (aiBusy.get(room.id) || 1) - 1;
+      if (n > 0) aiBusy.set(room.id, n); else aiBusy.delete(room.id);
+      aiHint();
+    }
+  }
+
   let sending = false;
   form.onsubmit = (e) => { e.preventDefault(); submit(); };
   // stickerBody 가 있으면 입력칸·첨부는 건드리지 않고 그 이모티콘만 보낸다
@@ -491,6 +530,7 @@
     const body = stickerBody || ta.value.trim();
     const files = stickerBody ? [] : pending;
     if (!body && !files.length) return;
+    if (!stickerBody && !files.length && aiQuestion(body) === '') return toast('"@AI" 뒤에 질문을 적어 주세요. 예) @AI 지체상금은 언제부터 받을 수 있나요?', true);
     sending = true;
     const btn = document.getElementById('sendBtn');
     btn.disabled = true;
@@ -510,9 +550,11 @@
       const { error } = await sb.from('chat_messages').insert(row);
       if (error) throw error;
       App.sendMail(btn, { small: true });
-      if (!stickerBody) { ta.value = ''; grow(); pending = []; renderPending(); }
+      if (!stickerBody) { ta.value = ''; grow(); pending = []; renderPending(); aiHint(); }
       await loadMessages();
       loadRooms();
+      const ask = !stickerBody && aiQuestion(body);
+      if (ask) askAi(current, ask);
     } catch (err) {
       if (uploaded.length) sb.storage.from('docs').remove(uploaded.map(u => u.path)).catch(() => {});
       toast(errMsg(err), true);
@@ -623,7 +665,7 @@
         const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
         renderMessages();
         if (atBottom || row.user_id === me.id) box.scrollTop = box.scrollHeight;
-        if (row.user_id !== me.id) markRead();
+        if (row.user_id !== me.id || row.ai) markRead();
       }
       clearTimeout(roomsT); roomsT = setTimeout(loadRooms, 400);
     })
