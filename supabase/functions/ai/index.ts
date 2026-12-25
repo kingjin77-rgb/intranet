@@ -150,7 +150,6 @@ const save = async (chat: Chat, patch: Record<string, unknown>) => {
   if (error) console.error('ai_chats 저장 실패', error.message);
 };
 
-/** 답 만들기. send 로 화면에 조각을 보낸다. 끝나면 'done', 시간이 모자라면 'continue' 를 보낸다 */
 /** 질문한 사람 본인의 로그인으로 DB·파일을 읽는 연결 (보안 규칙이 그대로 적용된다) */
 function userDb(req: Request): SupabaseClient {
   const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
@@ -158,6 +157,7 @@ function userDb(req: Request): SupabaseClient {
     { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false, autoRefreshToken: false } });
 }
 
+/** 답 만들기. send 로 화면에 조각을 보낸다. 끝나면 'done', 시간이 모자라면 'continue' 를 보낸다 */
 async function answer(client: Anthropic, keys: Keys, chat: Chat, send: (ev: string, data: unknown) => void, started: number, db?: SupabaseClient) {
   const mode = modeOf(chat.mode);
   const pending = chat.pending!;
