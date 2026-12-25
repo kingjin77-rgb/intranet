@@ -1639,3 +1639,35 @@ th { background: var(--surface-2); }
 .task { border-radius: 4px; padding: 8px 12px; }
 .task-list { gap: 4px; }
 @media (max-width: 700px) { .doc-item .title { flex: 1 1 calc(100% - 64px); } }
+
+/* ─── 어느 화면에서나 쓰는 AI 비서 (v9.1) ─── */
+.ai-fab { position: fixed; z-index: 44; right: 18px; bottom: calc(18px + env(safe-area-inset-bottom)); display: inline-flex; align-items: baseline; gap: 5px;
+  height: 44px; padding: 0 16px; border-radius: 4px; border: 1px solid var(--gold); background: var(--navy); color: #fff; cursor: pointer;
+  font: inherit; font-size: calc(13.5px * var(--fs)); box-shadow: 0 4px 14px rgba(11, 26, 51, .28); }
+.ai-fab b { color: var(--gold); font-size: calc(15px * var(--fs)); letter-spacing: .04em; }
+.ai-fab:hover { filter: brightness(1.15); } .ai-fab:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.ai-fab[hidden], .ai-dock[hidden] { display: none; }
+.ai-dock { position: fixed; z-index: 70; top: 0; right: 0; bottom: 0; width: min(430px, 100vw); display: flex; flex-direction: column;
+  background: var(--bg); border-left: 2px solid var(--gold); box-shadow: -8px 0 28px rgba(11, 26, 51, .18); }
+.ai-dock-head { display: flex; align-items: center; gap: 6px; padding: 10px 12px; background: var(--navy); color: #fff; }
+.ai-dock-head > b { font-size: calc(15px * var(--fs)); white-space: nowrap; }
+.ai-dock-ctx { flex: 1; min-width: 0; font-size: calc(12px * var(--fs)); color: rgba(255, 255, 255, .72); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-dock-head .btn { color: #fff; border-color: rgba(255, 255, 255, .3); background: transparent; white-space: nowrap; }
+.ai-dock-head .btn:hover { background: rgba(255, 255, 255, .12); }
+.ai-dock-msgs { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.ai-dock-msgs .ai-bubble { border-radius: 4px; font-size: calc(14px * var(--fs)); }
+.ai-dock-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.ai-dock-empty p { margin: 0 0 4px; } .ai-dock-empty .btn { text-align: left; white-space: normal; height: auto; }
+.ai-dock-form { display: flex; gap: 8px; align-items: flex-end; padding: 10px 12px 4px; border-top: 1px solid var(--border); background: var(--surface); }
+.ai-dock-form textarea { flex: 1; min-width: 0; resize: none; max-height: 30vh; border: 1px solid var(--border-strong); border-radius: 4px; padding: 8px 10px;
+  background: var(--surface); color: var(--text); font: inherit; font-size: calc(14px * var(--fs)); }
+.ai-dock-note { margin: 0; padding: 2px 12px calc(8px + env(safe-area-inset-bottom)); background: var(--surface); color: var(--text-muted); font-size: calc(11.5px * var(--fs)); }
+@media (max-width: 899px) {
+  .ai-fab { bottom: calc(70px + env(safe-area-inset-bottom)); right: 12px; height: 40px; padding: 0 12px; }
+  .ai-dock { width: 100vw; border-left: 0; }
+  body.ai-dock-open { overflow: hidden; }
+}
+.ai-fab.on-chat { bottom: calc(84px + env(safe-area-inset-bottom)); height: 36px; padding: 0 11px; }
+.ai-fab.on-chat span { display: none; }
+@media (max-width: 899px) { .ai-fab.on-chat { bottom: calc(136px + env(safe-area-inset-bottom)); } }
+@media print { .ai-fab, .ai-dock { display: none !important; } }
