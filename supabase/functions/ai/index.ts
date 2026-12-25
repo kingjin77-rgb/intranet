@@ -18,6 +18,8 @@ import Anthropic, { toFile } from 'npm:@anthropic-ai/sdk@1.25.0';
 import { createClient } from 'npm:@supabase/supabase-js@2.117.3';
 import { BASE, modeOf } from './prompts.ts';
 import { linkPreview, runTool, toolDefs, toolLabel } from './tools.ts';
+import { isJlTool, JL_PROMPT, jlToolDefs, runJlTool, type JlCtx } from './jl.ts';
+import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.117.3';
 
 // ───────────── 조절판 ─────────────
 /** 쓰는 AI 모델 */
@@ -54,10 +56,10 @@ const CORS = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'content-type': 'application/json; charset=utf-8' } });
 
-type Cfg = { law: boolean; data: boolean; mcp: boolean; web: boolean };
+type Cfg = { law: boolean; data: boolean; mcp: boolean; web: boolean; jl?: boolean };
 type FileRef = { file_id?: string; text?: string; name: string; kind: 'pdf' | 'image' | 'text' };
 type Turn = { role: 'user' | 'assistant'; text: string; files?: string[]; fileIdx?: number[]; extra?: string; at: string; stop?: string };
-type Pending = { msgs: Anthropic.Beta.BetaMessageParam[]; text: string; n: number; container?: string };
+type Pending = { msgs: Anthropic.Beta.BetaMessageParam[]; text: string; n: number; container?: string; opened?: number };
 type Chat = { id: string; user_id: string; mode: string; title: string; turns: Turn[]; files: FileRef[]; cfg: Cfg; pending: Pending | null };
 
 /** 서버 전용 키 읽기 */
@@ -134,6 +136,7 @@ function toMessages(chat: Chat): Anthropic.Beta.BetaMessageParam[] {
 /** 요청에 넣을 도구 목록 */
 function buildTools(cfg: Cfg) {
   const tools: Anthropic.Beta.BetaToolUnion[] = toolDefs(cfg) as unknown as Anthropic.Beta.BetaToolUnion[];
+  if (cfg.jl) tools.push(...(jlToolDefs() as unknown as Anthropic.Beta.BetaToolUnion[]));
   if (cfg.web) {
     tools.push({ type: 'web_search_20260318', name: 'web_search', max_uses: 6 });
     tools.push({ type: 'web_fetch_20260318', name: 'web_fetch', max_uses: 6 });
@@ -147,8 +150,15 @@ const save = async (chat: Chat, patch: Record<string, unknown>) => {
   if (error) console.error('ai_chats 저장 실패', error.message);
 };
 
+/** 질문한 사람 본인의 로그인으로 DB·파일을 읽는 연결 (보안 규칙이 그대로 적용된다) */
+function userDb(req: Request): SupabaseClient {
+  const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
+  return createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+    { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false, autoRefreshToken: false } });
+}
+
 /** 답 만들기. send 로 화면에 조각을 보낸다. 끝나면 'done', 시간이 모자라면 'continue' 를 보낸다 */
-async function answer(client: Anthropic, keys: Keys, chat: Chat, send: (ev: string, data: unknown) => void, started: number) {
+async function answer(client: Anthropic, keys: Keys, chat: Chat, send: (ev: string, data: unknown) => void, started: number, db?: SupabaseClient) {
   const mode = modeOf(chat.mode);
   const pending = chat.pending!;
   const left = () => RUN_MS - (Date.now() - started);
@@ -166,6 +176,8 @@ async function answer(client: Anthropic, keys: Keys, chat: Chat, send: (ev: stri
   const variants: Cfg[] = [chat.cfg];
   if (chat.cfg.mcp) variants.push({ ...chat.cfg, mcp: false });
   if (chat.cfg.web) variants.push({ ...chat.cfg, mcp: false, web: false });
+  // 사내 자료 도구는 질문한 사람의 로그인이 있을 때만 쓴다
+  const jl: JlCtx | null = chat.cfg.jl && db ? { db, uid: chat.user_id, opened: [], openedCount: pending.opened ?? 0 } : null;
 
   for (let step = 0; step < MAX_STEPS; step++) {
     if (left() < MIN_LEFT_MS) return pause();
@@ -184,7 +196,7 @@ async function answer(client: Anthropic, keys: Keys, chat: Chat, send: (ev: stri
         max_tokens: mode.maxTokens,
         thinking: { type: 'adaptive' },
         output_config: { effort: mode.effort as 'low' | 'medium' | 'high' },
-        system: BASE + '\n\n' + mode.prompt,
+        system: BASE + '\n\n' + mode.prompt + (cfg.jl ? '\n\n' + JL_PROMPT : ''),
         tools: buildTools(cfg),
         messages: [...toMessages(chat), ...pending.msgs],
         cache_control: { type: 'ephemeral' },
@@ -242,12 +254,29 @@ async function answer(client: Anthropic, keys: Keys, chat: Chat, send: (ev: stri
         if (b.type !== 'tool_use') continue;
         try {
           if (!b.input || typeof b.input !== 'object' || Array.isArray(b.input)) throw new Error('입력 형식이 올바르지 않습니다');
-          results.push({ type: 'tool_result', tool_use_id: b.id, content: await runTool(b.name, b.input as Record<string, unknown>, keys) });
+          const inp = b.input as Record<string, unknown>;
+          if (isJlTool(b.name) && !jl) throw new Error('사내 자료를 읽을 수 없는 대화입니다');
+          results.push({ type: 'tool_result', tool_use_id: b.id, content: isJlTool(b.name) ? await runJlTool(b.name, inp, jl!) : await runTool(b.name, inp, keys) });
         } catch (e) {
           results.push({ type: 'tool_result', tool_use_id: b.id, is_error: true, content: `도구 실패: ${e instanceof Error ? e.message : String(e)}` });
         }
       }
-      pending.msgs.push({ role: 'user', content: results });
+      // 사내 문서 원문(PDF·그림)을 열었으면 AI 쪽에 올려 도구 결과 바로 뒤에 붙인다
+      const attached: Anthropic.Beta.BetaContentBlockParam[] = [];
+      for (const f of jl?.opened.splice(0) ?? []) {
+        try {
+          const type = f.kind === 'pdf' ? 'application/pdf' : `image/${f.ext === 'jpg' ? 'jpeg' : f.ext}`;
+          const up = await client.files.upload({ file: await toFile(f.blob, f.kind === 'pdf' ? 'document.pdf' : `image.${f.ext}`, { type }) });
+          chat.files.push({ file_id: up.id, name: f.name, kind: f.kind });   // 대화를 지울 때 함께 지워진다
+          attached.push(f.kind === 'pdf' ? { type: 'document', source: { type: 'file', file_id: up.id }, title: f.name } : { type: 'image', source: { type: 'file', file_id: up.id } });
+        } catch (e) {
+          console.error('사내 문서 올리기 실패', e);
+          attached.push({ type: 'text', text: `(${f.name} 원문은 여는 데 실패했습니다.)` });
+        }
+      }
+      if (jl) pending.opened = jl.openedCount;
+      if (attached.length) await save(chat, { files: chat.files });
+      pending.msgs.push({ role: 'user', content: [...results, ...attached] });
       if (pending.text && !pending.text.endsWith('\n')) pending.text += '\n\n';
       await save(chat, { pending });
       continue;
@@ -412,7 +441,7 @@ Deno.serve(async (req: Request) => {
     chat = c as Chat;
   } else {
     if (cont) return json({ error: '이어 갈 대화가 없습니다' }, 400);
-    const cfg: Cfg = { law: !!keys.lawOc, data: !!keys.dataKey, mcp: !!keys.mcpToken, web: true };
+    const cfg: Cfg = { law: !!keys.lawOc, data: !!keys.dataKey, mcp: !!keys.mcpToken, web: true, jl: true };
     const mode = String(body.mode ?? 'law');
     const { data: c, error } = await sb.from('ai_chats').insert({ user_id: me.id, mode: modeOf(mode) === modeOf('law') ? 'law' : mode, cfg })
       .select('id,user_id,mode,title,turns,files,cfg,pending').single();
@@ -450,11 +479,18 @@ Deno.serve(async (req: Request) => {
       turn.extra = await firstExtra(chat.mode, me.name);
       chat.title = (text || turn.files?.[0] || '새 대화').replace(/\s+/g, ' ').slice(0, 40);
     }
+    // 지금 보고 있는 화면(문서·사건)을 알려 주면 AI 가 그 자료부터 읽는다
+    const pg = body.page as { kind?: unknown; id?: unknown } | undefined;
+    if (chat.cfg.jl && pg && (pg.kind === 'doc' || pg.kind === 'case') && typeof pg.id === 'string' && UUID.test(pg.id)) {
+      turn.extra = (turn.extra ? turn.extra + '\n\n' : '')
+        + `(질문자가 지금 인트라넷에서 보고 있는 화면: ${pg.kind === 'doc' ? '문서' : '사건'} ${pg.id}. '이 문서'·'이 사건'이라고 하면 이것입니다. 필요하면 jl_read 로 kind=${pg.kind}, id=${pg.id} 를 읽으세요.)`;
+    }
     chat.turns.push(turn);
     chat.pending = { msgs: [], text: '', n: 0 };
     await save(chat, { turns: chat.turns, files: chat.files, title: chat.title, pending: chat.pending });
   }
 
+  const db = userDb(req);
   const enc = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -466,7 +502,7 @@ Deno.serve(async (req: Request) => {
       };
       send('chat', { chat_id: chat.id, title: chat.title, sofar: cont ? chat.pending!.text : '' });
       try {
-        await answer(client, keys, chat, send, started);
+        await answer(client, keys, chat, send, started, db);
       } catch (e) {
         console.error('ai 오류', e);
         const x = explain(e);

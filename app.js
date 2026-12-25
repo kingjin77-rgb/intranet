@@ -6,7 +6,7 @@
   const sb = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
 
   // 배포할 때마다 version.json 과 함께 올린다. 다르면 "새 버전" 안내를 띄운다.
-  const APP_VERSION = '9.0.0';
+  const APP_VERSION = '9.1.0';
 
   const STATUS_LABEL = { pending: '컨펌중', approved: '컨펌완료', rejected: '반려', none: '공유' };
 
@@ -1073,6 +1073,192 @@
     main.innerHTML = `<div class="card">${html}</div>`;
   }
 
+  // =====================================================================
+  // 어느 화면에서나 쓰는 AI 비서 (오른쪽 아래 버튼 → 옆 창)
+  //   사내 자료(문서·자료실·사건·공문·공지·업무·일정)를 찾아 읽고 답한다.
+  //   자료는 질문한 사람이 볼 수 있는 것만 나온다(서버가 본인 로그인으로 읽는다).
+  //   대화는 AI 도우미 화면의 대화 목록에도 남아, "크게 열기"로 이어 갈 수 있다.
+  // =====================================================================
+  // ───────────── 조절판 ─────────────
+  /** AI 비서 버튼을 띄우지 않는 화면 (AI 도우미 화면은 그 자체가 AI 창이다) */
+  const AI_DOCK_SKIP = ['ai.html', 'login.html', 'help.html'];
+  /** 답이 길어 서버가 "이어서"를 부를 때 화면이 다시 부르는 최대 횟수 */
+  const AI_DOCK_MAX_CONT = 8;
+  /** 화면을 옮겨 다녀도 이어지도록 기억해 두는 대화의 최대 글자 수 */
+  const AI_DOCK_KEEP_CHARS = 60000;
+  // ─────────────────────────────────
+  function aiMd(text) {
+    const inline = (t) => t.replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+      .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener noreferrer">$2</a>');
+    const lines = esc(text || '').split('\n');
+    let out = '', i = 0, list = null;
+    const closeList = () => { if (list) { out += `</${list}>`; list = null; } };
+    while (i < lines.length) {
+      const l = lines[i];
+      if (/^\s*\|.*\|\s*$/.test(l) && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1] || '')) {
+        closeList();
+        const row = (r) => r.trim().replace(/^\||\|$/g, '').split('|').map(c => inline(c.trim()));
+        out += '<div class="ai-table"><table><thead><tr>' + row(l).map(c => `<th>${c}</th>`).join('') + '</tr></thead><tbody>';
+        i += 2;
+        while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) { out += '<tr>' + row(lines[i]).map(c => `<td>${c}</td>`).join('') + '</tr>'; i++; }
+        out += '</tbody></table></div>';
+        continue;
+      }
+      const h = l.match(/^(#{1,4})\s+(.*)$/);
+      const ul = l.match(/^\s*[-*]\s+(.*)$/), ol = l.match(/^\s*\d+[.)]\s+(.*)$/);
+      if (h) { closeList(); out += `<h5>${inline(h[2])}</h5>`; }
+      else if (ul || ol) { const t = ul ? 'ul' : 'ol'; if (list !== t) { closeList(); out += `<${t}>`; list = t; } out += `<li>${inline((ul || ol)[1])}</li>`; }
+      else if (/^\s*(-{3,}|\*{3,})\s*$/.test(l)) { closeList(); out += '<hr>'; }
+      else if (!l.trim()) { closeList(); }
+      else { closeList(); out += `<p>${inline(l)}</p>`; }
+      i++;
+    }
+    closeList();
+    return out;
+  }
+  function aiDock() {
+    const here = location.pathname.split('/').pop() || 'index.html';
+    if (AI_DOCK_SKIP.includes(here) || document.getElementById('aiFab')) return;
+    // 지금 보는 화면이 문서·사건이면 AI 에게 알려 준다 ("이 문서 요약해 줘"가 통한다)
+    const pid = new URLSearchParams(location.search).get('id') || '';
+    const isId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pid);
+    const page = isId && here === 'doc.html' ? { kind: 'doc', id: pid } : isId && here === 'case.html' ? { kind: 'case', id: pid } : null;
+    const EXAMPLES = page && page.kind === 'doc' ? ['이 문서 요약해 줘', '이 문서에서 주의할 점은?', '이 문서와 비슷한 자료가 또 있나?']
+      : page ? ['이 사건 진행 상황 정리해 줘', '이 사건에서 다음에 할 일은?', '이 사건 관련 공문 찾아 줘']
+        : ['내 할 일과 이번 주 일정 정리해 줘', '내가 컨펌할 문서가 있나?', '지체상금 관련 자료 찾아 줘'];
+
+    let st = { chatId: null, turns: [] };
+    try { const j = JSON.parse(sessionStorage.getItem('ai_dock') || 'null'); if (j && Array.isArray(j.turns)) st = { chatId: j.chatId || null, turns: j.turns }; } catch {}
+    const keep = () => {
+      try {
+        let turns = st.turns.slice();
+        while (turns.length > 2 && JSON.stringify(turns).length > AI_DOCK_KEEP_CHARS) turns = turns.slice(2);
+        sessionStorage.setItem('ai_dock', JSON.stringify({ chatId: st.chatId, turns }));
+      } catch {}
+    };
+    let busy = false, live = null, waitText = '';
+
+    const fab = document.createElement('button');
+    fab.type = 'button'; fab.id = 'aiFab'; fab.className = 'ai-fab'; fab.title = 'AI 비서에게 묻기';
+    fab.setAttribute('aria-label', 'AI 비서 열기');
+    fab.innerHTML = '<b>AI</b><span>비서</span>';
+    const dock = document.createElement('aside');
+    dock.id = 'aiDock'; dock.className = 'ai-dock'; dock.hidden = true;
+    dock.setAttribute('role', 'dialog'); dock.setAttribute('aria-label', 'AI 비서');
+    dock.innerHTML = `
+      <div class="ai-dock-head">
+        <b>AI 비서</b>
+        <span class="ai-dock-ctx">${page ? (page.kind === 'doc' ? '지금 보는 문서를 알고 답합니다' : '지금 보는 사건을 알고 답합니다') : '사내 자료를 찾아 답합니다'}</span>
+        <button type="button" class="btn ghost small" id="aiDockNew" title="대화를 비우고 새로 시작">새 대화</button>
+        <a class="btn ghost small" id="aiDockFull" href="ai.html" title="AI 도우미 화면에서 이어 보기">크게</a>
+        <button type="button" class="btn ghost small" id="aiDockClose" aria-label="AI 비서 닫기">닫기</button>
+      </div>
+      <div class="ai-dock-msgs" id="aiDockMsgs" aria-live="polite"></div>
+      <form class="ai-dock-form" id="aiDockForm">
+        <textarea id="aiDockQ" rows="2" maxlength="4000" placeholder="질문을 적어 주세요 (Enter 보내기 · Shift+Enter 줄바꿈)" aria-label="AI 비서에게 질문"></textarea>
+        <button class="btn primary" id="aiDockSend" type="submit">보내기</button>
+      </form>
+      <p class="ai-dock-note">참고용 초안입니다. 사내 자료는 내가 볼 수 있는 것만 찾습니다.</p>`;
+    if (here === 'chat.html') fab.classList.add('on-chat');   // 채팅 입력줄의 보내기 버튼을 가리지 않게 위로
+    document.body.append(fab, dock);
+    const $ = (id) => document.getElementById(id);
+    const msgs = $('aiDockMsgs'), q = $('aiDockQ');
+
+    const bubble = (t) => t.role === 'user'
+      ? `<div class="ai-msg me"><div class="ai-bubble">${esc(t.text)}</div></div>`
+      : `<div class="ai-msg bot"><div class="ai-bubble"><div class="ai-body">${aiMd(t.text)}</div></div></div>`;
+    function paint() {
+      $('aiDockFull').href = st.chatId ? pageUrl('ai.html', { chat: st.chatId }) : 'ai.html';
+      $('aiDockSend').disabled = busy; $('aiDockNew').disabled = busy;
+      if (!st.turns.length && !live) {
+        msgs.innerHTML = `<div class="ai-dock-empty"><p class="muted">문서함·자료실·사건·공문대장·공지·업무·일정에서 찾아 읽고 답합니다. 법령·판례도 물어볼 수 있습니다.</p>
+          ${EXAMPLES.map(x => `<button type="button" class="btn ghost small" data-ex="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
+        return;
+      }
+      msgs.innerHTML = st.turns.map(bubble).join('')
+        + (live ? `<div class="ai-msg bot"><div class="ai-bubble"><div class="ai-body">${aiMd(live.text)}</div><div class="ai-wait muted" id="aiDockWait">${esc(waitText || '답을 준비하는 중')}</div></div></div>` : '');
+      msgs.scrollTop = msgs.scrollHeight;
+    }
+    const open = (yes) => {
+      dock.hidden = !yes; fab.hidden = yes;
+      document.body.classList.toggle('ai-dock-open', yes);
+      if (yes) { paint(); setTimeout(() => q.focus(), 50); }
+    };
+    fab.onclick = () => open(true);
+    $('aiDockClose').onclick = () => open(false);
+    $('aiDockNew').onclick = () => { if (busy) return; st = { chatId: null, turns: [] }; keep(); paint(); q.focus(); };
+    msgs.onclick = (e) => { const b = e.target.closest('[data-ex]'); if (b && !busy) { q.value = b.dataset.ex; ask(); } };
+    q.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(); } };
+    $('aiDockForm').onsubmit = (e) => { e.preventDefault(); ask(); };
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !dock.hidden && !document.querySelector('.modal-back, .modal-bg')) open(false); });
+
+    async function call(body) {
+      const { data } = await sb.auth.getSession();
+      const token = data && data.session ? data.session.access_token : '';
+      return fetch(`${cfg.SUPABASE_URL}/functions/v1/ai`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}`, apikey: cfg.SUPABASE_ANON_KEY, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    }
+    async function readEvents(res, on) {
+      const reader = res.body.getReader(), dec = new TextDecoder();
+      let buf = '';
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let k;
+        while ((k = buf.indexOf('\n\n')) >= 0) {
+          const block = buf.slice(0, k); buf = buf.slice(k + 2);
+          const ev = (block.match(/^event: (.*)$/m) || [])[1], d = (block.match(/^data: (.*)$/m) || [])[1];
+          if (ev && d) { try { on(ev, JSON.parse(d)); } catch (e) { console.error(e); } }
+        }
+      }
+    }
+    async function ask() {
+      const text = q.value.trim();
+      if (!text || busy) return;
+      busy = true; q.value = '';
+      st.turns.push({ role: 'user', text });
+      live = { text: '' }; waitText = '';
+      paint();
+      let body = { action: 'chat', mode: 'law', text, ...(st.chatId ? { chat_id: st.chatId } : {}), ...(page ? { page } : {}) };
+      let again = true, guard = 0;
+      try {
+        while (again && guard++ < AI_DOCK_MAX_CONT) {
+          again = false;
+          const res = await call(body);
+          if (!(res.headers.get('content-type') || '').includes('event-stream')) {
+            const j = await res.json().catch(() => ({}));
+            if (j.done) break;
+            throw new Error(j.error || `서버 오류 (${res.status})`);
+          }
+          let err = null;
+          await readEvents(res, (ev, d) => {
+            if (ev === 'chat') { st.chatId = d.chat_id; if (d.sofar) live.text = d.sofar; }
+            else if (ev === 'delta') { live.text += d.t; waitText = ''; paint(); }
+            else if (ev === 'status') { waitText = String(d.t || '').replace(/^[^\w가-힣]+/, ''); paint(); }
+            else if (ev === 'continue') { again = true; }
+            else if (ev === 'done') { live.text = d.text; }
+            else if (ev === 'error') { err = d.msg; }
+          });
+          if (err) throw new Error(err);
+          body = { action: 'chat', chat_id: st.chatId, cont: true };
+        }
+        st.turns.push({ role: 'assistant', text: live.text.trim() || '(답을 받지 못했습니다. 다시 보내 주세요.)' });
+      } catch (e) {
+        if (live.text.trim()) st.turns.push({ role: 'assistant', text: live.text + '\n\n(중간에 끊겼습니다)' });
+        else { st.turns.pop(); q.value = text; }
+        toast(e.message || '답을 받지 못했습니다', true);
+      }
+      live = null; busy = false;
+      keep(); paint();
+    }
+  }
+
   // 로그인 + 활성 직원인지 확인. 실패하면 로그인 화면으로 보낸다.
   async function requireAuth(opt = {}) {
     if (!sb) {
@@ -1098,6 +1284,7 @@
     startWatch(profile);
     watchInbox(profile);
     setTimeout(() => { try { tipBars(); } catch (e) { console.warn(e); } }, 600);
+    try { aiDock(); } catch (e) { console.warn(e); }
     setTimeout(() => maybeAskAlerts(profile).catch(() => {}), 1200);
     // 알림을 이미 허용한 기기는 조용히 푸시 구독을 맞춰 둔다
     if ('Notification' in window && Notification.permission === 'granted') subscribePush(profile).catch(() => {});

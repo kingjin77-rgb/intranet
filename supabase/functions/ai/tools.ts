@@ -139,6 +139,9 @@ export function toolLabel(name: string): string {
   if (name === 'web_fetch') return '🌐 웹 문서 읽는 중…';
   if (name === 'law_search') return '📚 법령·판례 검색 중…';
   if (name === 'law_get') return '📖 법령 원문 읽는 중…';
+  if (name === 'jl_search') return '사내 자료 찾는 중…';
+  if (name === 'jl_read') return '사내 자료 읽는 중…';
+  if (name === 'jl_agenda') return '내 업무 현황 보는 중…';
   if (name === 'apt_trades') return '🏠 실거래가 조회 중…';
   if (name === 'apt_subscriptions') return '🏗️ 청약 공고 조회 중…';
   if (/bldg|건축|building/i.test(name)) return '🏢 건축물대장 조회 중…';
