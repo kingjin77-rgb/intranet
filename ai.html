@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=8.5.0">
+<link rel="stylesheet" href="style.css?v=9.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=8.5.0"></script>
-<script src="app.js?v=8.5.0"></script>
-<script src="xmas.js?v=8.5.0"></script>
+<script src="config.js?v=9.0.0"></script>
+<script src="app.js?v=9.0.0"></script>
+<script src="xmas.js?v=9.0.0"></script>
 </head>
 <body>
 <main class="container ai-page">
@@ -161,7 +161,7 @@
   const draftHtml = (title, text) => `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><style>body{font-family:'Malgun Gothic',sans-serif;max-width:800px;margin:24px auto;line-height:1.6;padding:0 16px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:6px 8px;text-align:left;vertical-align:top}th{background:#eee}.n{color:#666;font-size:13px;border-top:1px solid #ccc;margin-top:24px;padding-top:8px}</style></head><body><h2>${esc(title)}</h2>${md(text)}<p class="n">법무법인 제이엘 · AI 도우미(테스트용)가 만든 참고용 초안입니다. 최종 판단은 담당 변호사가 합니다.</p></body></html>`;
   function msgHtml(t, i) {
     if (t.role === 'user') {
-      return `<div class="ai-msg me"><div class="ai-bubble">${(t.files || []).map(f => `<span class="ai-chip">📎 ${esc(f)}</span>`).join('')}${esc(t.text).replace(/\n/g, '<br>')}</div></div>`;
+      return `<div class="ai-msg me"><div class="ai-bubble">${(t.files || []).map(f => `<span class="ai-chip">첨부 ${esc(f)}</span>`).join('')}${esc(t.text).replace(/\n/g, '<br>')}</div></div>`;
     }
     return `<div class="ai-msg bot" data-i="${i}"><div class="ai-bubble"><div class="ai-body">${md(t.text)}</div>
       <div class="ai-foot"><span class="ai-draft">참고용 초안 · 최종 판단은 담당 변호사님</span>
@@ -277,7 +277,7 @@
 
   // ---------- 문서 붙이기 ----------
   function renderFiles() {
-    $('files').innerHTML = pending.map((f, i) => `<span class="ai-chip">📎 ${esc(f.name)} <button type="button" class="link" data-rm="${i}" aria-label="빼기">✕</button></span>`).join('');
+    $('files').innerHTML = pending.map((f, i) => `<span class="ai-chip">첨부 ${esc(f.name)} <button type="button" class="link" data-rm="${i}" aria-label="빼기">✕</button></span>`).join('');
   }
   $('files').onclick = (e) => { const b = e.target.closest('[data-rm]'); if (b) { pending.splice(+b.dataset.rm, 1); renderFiles(); } };
   $('file').onchange = (e) => {

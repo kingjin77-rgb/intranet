@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=8.5.0">
+<link rel="stylesheet" href="style.css?v=9.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=8.5.0"></script>
-<script src="app.js?v=8.5.0"></script>
-<script src="xmas.js?v=8.5.0"></script>
+<script src="config.js?v=9.0.0"></script>
+<script src="app.js?v=9.0.0"></script>
+<script src="xmas.js?v=9.0.0"></script>
 </head>
 <body>
 <main class="container">
@@ -24,7 +24,7 @@
   <p class="muted" style="margin-bottom:16px">여기 등록한 이메일만 로그인할 수 있습니다. 등록 후 인트라넷 주소를 카톡으로 보내주면 직원이 이메일 코드로 로그인합니다.</p>
 
   <form class="card" id="inviteForm">
-    <h2>➕ 직원 등록</h2>
+    <h2>직원 등록</h2>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0 12px">
       <div><label for="iEmail">이메일</label><input type="email" id="iEmail" required></div>
       <div><label for="iName">이름</label><input type="text" id="iName" required maxlength="40"></div>
@@ -44,7 +44,7 @@
   </div>
 
   <div class="card" id="statusCard" hidden>
-    <h2>🟢 접속 현황 <span class="count" id="onlineCount"></span></h2>
+    <h2>접속 현황 <span class="count" id="onlineCount"></span></h2>
       <div id="pushAlert" hidden></div>
     <p class="muted" style="margin:-4px 0 10px">인트라넷 화면(웹·앱·확장프로그램)이 열려 있으면 1분마다 기록됩니다. 30초마다 자동으로 새로고침합니다.</p>
     <div class="table-wrap">
@@ -92,7 +92,7 @@
   <div class="card v5-card" id="backupCard" hidden>
     <h2>백업</h2>
     <p class="muted">무료 플랜은 자동 백업이 없습니다. <b>한 달에 한 번</b> 아래 버튼으로 내려받아 회사 PC·클라우드에 보관하세요. (문서·사건·업무·일정·상담·입금·공지·근태 등 기록 전체 / 파일 원본과 1:1 채팅은 제외)</p>
-    <div class="btn-row"><button class="btn" id="backupBtn">⬇ 전체 기록 백업 받기 (.json)</button></div>
+    <div class="btn-row"><button class="btn" id="backupBtn">전체 기록 백업 받기 (.json)</button></div>
     <p class="muted" id="backupInfo"></p>
   </div>
 
@@ -228,7 +228,7 @@
   load();
 
   // ----- 접속 현황 (007 실행 후) -----
-  const CLIENT = { app: '📱 앱', web: '🌐 웹', ext: '🧩 확장프로그램' };
+  const CLIENT = { app: '앱', web: '웹', ext: '확장프로그램' };
   const ago = (iso) => {
     if (!iso) return '<span class="muted">기록 없음</span>';
     const s = (Date.now() - new Date(iso)) / 1000;
@@ -250,11 +250,11 @@
     pa.hidden = false;
     pa.className = 'notice ' + (off.length ? 'push-off' : 'push-ok');
     pa.innerHTML = off.length
-      ? `🔕 <b>휴대폰 알림을 안 켠 직원 ${off.length}명</b> / ${rows.length}명: ${off.map(r => esc(r.name)).join(', ')}<br><span class="muted">이분들은 컨펌·업무 요청이 와도 알림을 못 받습니다. 인트라넷에 들어오면 '알림 켜기' 안내가 뜨니 [알림 켜기]를 눌러 달라고 말씀해 주세요 (아이폰은 홈 화면에 설치 후).</span>`
-      : `✅ 전 직원(${rows.length}명)이 알림을 켰습니다.`;
+      ? `<b>휴대폰 알림을 안 켠 직원 ${off.length}명</b> / ${rows.length}명: ${off.map(r => esc(r.name)).join(', ')}<br><span class="muted">이분들은 컨펌·업무 요청이 와도 알림을 못 받습니다. 인트라넷에 들어오면 '알림 켜기' 안내가 뜨니 [알림 켜기]를 눌러 달라고 말씀해 주세요 (아이폰은 홈 화면에 설치 후).</span>`
+      : `전 직원(${rows.length}명)이 알림을 켰습니다.`;
     document.getElementById('statusRows').innerHTML = rows.map(r => `<tr>
       <td>${App.avatar(r.id, 26)} <b>${esc(r.name)}</b> <span class="muted">${esc(r.dept || '')}</span></td>
-      <td>${on(r) ? '<span class="st-on">🟢 접속 중</span>' : r.last_seen_at ? '<span class="muted">⚪ 오프라인</span>' : '<span class="muted">—</span>'}</td>
+      <td>${on(r) ? '<span class="st-on">접속 중</span>' : r.last_seen_at ? '<span class="muted">오프라인</span>' : '<span class="muted">—</span>'}</td>
       <td>${ago(r.last_seen_at)}</td>
       <td>${r.last_sign_in_at ? esc(App.fmtDate(r.last_sign_in_at)) : '<span class="muted">로그인 안 함</span>'}</td>
       <td>${r.client ? CLIENT[r.client] || esc(r.client) : '<span class="muted">—</span>'}</td>
@@ -297,7 +297,7 @@
   loadAiKeys();
 
   // ----- 안전·운영 (008 실행 후) -----
-  const ACTION = { download: '⬇ 다운로드', delete: '🗑 삭제', profile: '👤 권한 변경', offboard: '🚪 퇴사 처리', export: '📤 내보내기', open_file: '📂 파일 열기' };
+  const ACTION = { download: '다운로드', delete: '삭제', profile: '권한 변경', offboard: '퇴사 처리', export: '내보내기', open_file: '파일 열기' };
   const TYPE = { documents: '문서', comments: '코멘트', templates: '자료실', cases: '사건', tasks: '업무', notices: '공지', events: '일정', profiles: '직원', attendance: '근태', backup: '백업' };
   const mb = (n) => (n / 1048576).toFixed(n < 10485760 ? 1 : 0);
   async function loadSafety() {

@@ -6,7 +6,7 @@
   const sb = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
 
   // 배포할 때마다 version.json 과 함께 올린다. 다르면 "새 버전" 안내를 띄운다.
-  const APP_VERSION = '8.5.0';
+  const APP_VERSION = '9.0.0';
 
   const STATUS_LABEL = { pending: '컨펌중', approved: '컨펌완료', rejected: '반려', none: '공유' };
 
@@ -134,7 +134,7 @@
       // 기본은 밝게. '어둡게'를 직접 고른 사람만 어두운 화면 (휴대폰 다크 모드를 따라가지 않음)
       if (t === 'dark') document.documentElement.dataset.theme = 'dark';
       const fs = localStorage.getItem('intranet_fs');
-      if (fs === '1' || fs === '3') document.documentElement.dataset.fs = fs;
+      if (fs === '2' || fs === '3') document.documentElement.dataset.fs = fs;   // v9: 기본이 보통(1)
     } catch {}
     if (!document.querySelector('link[data-font]')) {
       const l = document.createElement('link');
@@ -213,8 +213,11 @@
     '공문': '<path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><path d="M4 9h16M9 9v11M12.5 13H17M12.5 16.5H17"/>',
     '링크': '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
     '내방': '<path d="M4 8h16a1 1 0 0 1 1 1v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a1 1 0 0 1 1-1Z"/><path d="M9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/>',
+    '잠금': '<rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
     'AI': '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/>',
   };
+  // 글 사이에 끼우는 작은 선 아이콘 (v9.0: 이모지 대신)
+  const inIcon = (e) => `<span class="in-ic">${navIcon(e)}</span>`;
   const navIcon = (e) => ICON_PATHS[e] ? `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[e]}</svg>` : e;
 
   // ----- 메뉴 (PC: 왼쪽 사이드바 / 휴대폰: 위쪽 바 + 아래 탭바 + 펼침 메뉴) -----
@@ -416,7 +419,7 @@
     return _teams;
   }
   const teamName = (id) => ((_teams || []).find(t => t.id === id) || {}).name || id || '';
-  const teamBadge = (id) => (id ? `<span class="badge team-badge" title="${esc(teamName(id))}과 관리자만 볼 수 있습니다">🔒 ${esc(teamName(id))}</span>` : '');
+  const teamBadge = (id) => (id ? `<span class="badge team-badge" title="${esc(teamName(id))}과 관리자만 볼 수 있습니다">${inIcon('잠금')}${esc(teamName(id))}</span>` : '');
   // 내가 고를 수 있는 공개 범위: 전체 공개 + (관리자는 모든 팀, 팀원은 내 팀)
   function teamChoices(me) {
     if (!_teams) return [];
@@ -424,7 +427,7 @@
   }
   // [🌐 전체 공개 | 🔒 ○○팀만] 고르는 칸. 015 전이거나 고를 팀이 없으면 숨김. get() 은 undefined(=보내지 않음) / null / 팀 id
   // people: true 면 "👤 지정한 사람만" 도 고를 수 있다 (v7.6, 문서 전용). viewers() 가 고른 사람 id 배열(없으면 null)
-  async function visPicker(el, { value = null, label = '공개 범위', allLabel = '🌐 전체 공개', teamWord = '만', people = false, viewers = null } = {}) {
+  async function visPicker(el, { value = null, label = '공개 범위', allLabel = '전체 공개', teamWord = '만', people = false, viewers = null } = {}) {
     const teams = await loadTeams();
     const me = myProfile;
     const opts = teamChoices(me);
@@ -439,7 +442,7 @@
       el.hidden = false;
       el.innerHTML = `<span class="vis-label">${esc(label)}</span><div class="seg vis-seg">
         <button type="button" data-team=""${cur || who ? '' : ' class="on"'}>${allLabel}</button>
-        ${opts.map(t => `<button type="button" data-team="${esc(t.id)}"${!who && cur === t.id ? ' class="on"' : ''}>🔒 ${esc(t.name)}${teamWord}</button>`).join('')}
+        ${opts.map(t => `<button type="button" data-team="${esc(t.id)}"${!who && cur === t.id ? ' class="on"' : ''}>${inIcon('잠금')}${esc(t.name)}${teamWord}</button>`).join('')}
         ${people ? `<button type="button" data-who="1"${who ? ' class="on"' : ''}>지정한 사람만</button>` : ''}</div>
         ${who ? `<div class="vis-people">${members.map(m => `<label class="vis-person${picked.has(m.id) ? ' on' : ''}"><input type="checkbox" value="${m.id}"${picked.has(m.id) ? ' checked' : ''}> ${esc(m.name)}${m.dept ? ` <small>${esc(m.dept)}</small>` : ''}</label>`).join('')}</div>` : ''}
         <span class="vis-hint muted">${who ? (picked.size ? `나 + 고른 ${picked.size}명 + 이 문서 컨펌자 + 관리자(대표님)만 볼 수 있습니다. 다른 직원에겐 목록·알림·파일 모두 안 보입니다` : '볼 사람을 한 명 이상 골라 주세요')
@@ -683,7 +686,7 @@
           <button type="button" class="av-pick${!me.avatar ? ' on' : ''}" data-char="" title="이름 글자">${avatar({ id: me.id, name: me.name }, 40)}</button>
         </div>
         <h3>글자 크기</h3>
-        <div class="seg" id="fsSeg">${[['1', '보통'], ['2', '크게'], ['3', '아주 크게']].map(([k, v]) => `<button type="button" data-fs="${k}"${(document.documentElement.dataset.fs || '2') === k ? ' class="on"' : ''}>${v}</button>`).join('')}</div>
+        <div class="seg" id="fsSeg">${[['1', '보통'], ['2', '크게'], ['3', '아주 크게']].map(([k, v]) => `<button type="button" data-fs="${k}"${(document.documentElement.dataset.fs || '1') === k ? ' class="on"' : ''}>${v}</button>`).join('')}</div>
         <h3>화면</h3>
         <div class="seg" id="themeSeg">${[['light', '밝게'], ['dark', '어둡게']].map(([k, v]) => `<button type="button" data-theme="${k}"${theme === k ? ' class="on"' : ''}>${v}</button>`).join('')}</div>
         ${window.Xmas && Xmas.season ? `<h3>크리스마스 장식</h3>
@@ -708,8 +711,8 @@
     };
     wrap.querySelector('#fsSeg').onclick = (e) => {
       const b = e.target.closest('[data-fs]'); if (!b) return;
-      if (b.dataset.fs === '2') delete document.documentElement.dataset.fs; else document.documentElement.dataset.fs = b.dataset.fs;
-      try { b.dataset.fs === '2' ? localStorage.removeItem('intranet_fs') : localStorage.setItem('intranet_fs', b.dataset.fs); } catch {}
+      if (b.dataset.fs === '1') delete document.documentElement.dataset.fs; else document.documentElement.dataset.fs = b.dataset.fs;
+      try { b.dataset.fs === '1' ? localStorage.removeItem('intranet_fs') : localStorage.setItem('intranet_fs', b.dataset.fs); } catch {}
       wrap.querySelectorAll('#fsSeg button').forEach(x => x.classList.toggle('on', x === b));
       window.dispatchEvent(new Event('resize'));
     };
@@ -1186,8 +1189,8 @@
   function dueBadge(due) {
     const t = new Date(); t.setHours(0, 0, 0, 0);
     const n = Math.round((new Date(due + 'T00:00:00') - t) / 86400000);
-    return n < 0 ? `<span class="badge rejected">⏰ ${-n}일 지남</span>` : n === 0 ? '<span class="badge pending">⏰ 오늘까지</span>'
-      : `<span class="badge none">⏰ D-${n}</span>`;
+    return n < 0 ? `<span class="badge rejected">${-n}일 지남</span>` : n === 0 ? '<span class="badge pending">오늘까지</span>'
+      : `<span class="badge none">D-${n}</span>`;
   }
   // 다운로드 같은 활동 기록 (008 전이면 조용히 넘어감)
   function logActivity(action, type, id, detail) {
@@ -1281,16 +1284,20 @@
     }));
   }
 
+  // 파일 종류 꼬리표 (v9.0: 이모지 대신 글자). 'form' 은 양식으로 쓴 문서
   function fileIcon(type, name) {
     const n = (name || '').toLowerCase();
-    if (type === 'application/pdf' || n.endsWith('.pdf')) return '📕';
-    if (n.match(/\.pptx?$/)) return '📙';
-    if (n.match(/\.xlsx?$/)) return '📗';
-    if (n.match(/\.docx?$/) || n.endsWith('.hwp')) return '📘';
-    if ((type || '').startsWith('image/')) return '🖼️';
-    if ((type || '').startsWith('video/') || n.match(/\.(mp4|m4v|mov|webm)$/)) return '🎬';
-    if (n.match(/\.html?$/)) return '🌐';
-    return '📄';
+    const tag = (k, t) => `<span class="ftag ftag-${k}">${t}</span>`;
+    if (type === 'form') return tag('form', '양식');
+    if (type === 'application/pdf' || n.endsWith('.pdf')) return tag('pdf', 'PDF');
+    if (n.match(/\.pptx?$/)) return tag('ppt', 'PPT');
+    if (n.match(/\.xlsx?$/)) return tag('xls', '엑셀');
+    if (n.endsWith('.hwp') || n.endsWith('.hwpx')) return tag('doc', '한글');
+    if (n.match(/\.docx?$/)) return tag('doc', '워드');
+    if ((type || '').startsWith('image/')) return tag('img', '사진');
+    if ((type || '').startsWith('video/') || n.match(/\.(mp4|m4v|mov|webm)$/)) return tag('vid', '영상');
+    if (n.match(/\.html?$/)) return tag('web', '웹');
+    return tag('etc', '파일');
   }
 
   // ----- 웹 PT(HTML): 격리 상자(sandbox iframe)에서만 실행 -----

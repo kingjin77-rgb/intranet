@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=8.5.0">
+<link rel="stylesheet" href="style.css?v=9.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=8.5.0"></script>
-<script src="app.js?v=8.5.0"></script>
-<script src="xmas.js?v=8.5.0"></script>
+<script src="config.js?v=9.0.0"></script>
+<script src="app.js?v=9.0.0"></script>
+<script src="xmas.js?v=9.0.0"></script>
 </head>
 <body>
 <main class="container">
@@ -47,7 +47,7 @@
       <h2>전 직원 출퇴근 (관리자)</h2>
       <div class="filter-row">
         <input type="month" id="clockMonth">
-        <button class="btn ghost sm" id="csvBtn">⬇ 엑셀(CSV) 받기</button>
+        <button class="btn ghost sm" id="csvBtn">엑셀(CSV) 받기</button>
       </div>
       <div class="table-wrap"><table><thead><tr><th>이름</th><th>출근일</th><th>지각(9:10 이후)</th><th>평균 근무</th><th>오늘</th></tr></thead><tbody id="allClock"></tbody></table></div>
     </div>
@@ -212,7 +212,7 @@
     const { error } = await sb.rpc('request_leave', { p_kind: document.getElementById('lKind').value, p_start: document.getElementById('lStart').value,
       p_end: document.getElementById('lEnd').value, p_reason: document.getElementById('lReason').value, p_approver: apSel.value });
     if (error) return toast(errMsg(error), true);
-    App.sendMail(e.target.querySelector('[type=submit]'), { label: `📮 ${App.honor(apSel.value)}께 전달` });
+    App.sendMail(e.target.querySelector('[type=submit]'), { label: `${App.honor(apSel.value)}께 전달` });
     toast(`${App.honor(apSel.value)}께 승인 요청을 보냈습니다.`);
     document.getElementById('lReason').value = '';
     loadLeaves();
@@ -233,7 +233,7 @@
       ${r.status === 'pending' || (r.status === 'approved' && r.start_date > kst()) ? '<button class="btn ghost sm" data-act="cancelled">취소</button>' : ''}</li>`).join('')
       : '<li class="muted">신청 내역이 없습니다</li>';
     const up = all.filter(r => r.status === 'approved' && r.end_date >= kst()).sort((a, b) => a.start_date.localeCompare(b.start_date));
-    document.getElementById('upcoming').innerHTML = up.length ? up.map(r => `<li><span>🌴 <b>${esc(nameOf(r.user_id))}</b> ${esc(r.kind)}</span><span class="when">${range(r)}</span></li>`).join('')
+    document.getElementById('upcoming').innerHTML = up.length ? up.map(r => `<li><span>휴가 <b>${esc(nameOf(r.user_id))}</b> ${esc(r.kind)}</span><span class="when">${range(r)}</span></li>`).join('')
       : '<li class="muted">예정된 휴가·외근이 없습니다</li>';
   }
   document.querySelector('[data-pane="leave"]').onclick = async (e) => {
@@ -258,7 +258,7 @@
     const { data } = await sb.from('resources').select('*').order('name');
     resources = (data || []).filter(r => r.active);
     const keep = resSel.value;
-    resSel.innerHTML = resources.map(r => `<option value="${r.id}">${r.kind === 'car' ? '🚗' : r.kind === 'room' ? '🏢' : '📦'} ${esc(r.name)}</option>`).join('');
+    resSel.innerHTML = resources.map(r => `<option value="${r.id}">${r.kind === 'car' ? '' : r.kind === 'room' ? '' : ''} ${esc(r.name)}</option>`).join('');
     if (keep && resources.some(r => r.id === keep)) resSel.value = keep;
     if (admin) document.getElementById('resList').innerHTML = (data || []).map(r => `<li><span>${esc(r.name)}${r.active ? '' : ' <span class="muted">(사용 안 함)</span>'}</span>
       <button class="btn ghost sm" data-res="${r.id}" data-on="${r.active ? 0 : 1}">${r.active ? '사용 안 함' : '다시 사용'}</button></li>`).join('');

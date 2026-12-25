@@ -14,14 +14,14 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=8.5.0">
+<link rel="stylesheet" href="style.css?v=9.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=8.5.0"></script>
-<script src="app.js?v=8.5.0"></script>
-<script src="xmas.js?v=8.5.0"></script>
-<script src="video.js?v=8.5.0"></script>
-<script src="viewer.js?v=8.5.0"></script>
-<script src="diff.js?v=8.5.0"></script>
+<script src="config.js?v=9.0.0"></script>
+<script src="app.js?v=9.0.0"></script>
+<script src="xmas.js?v=9.0.0"></script>
+<script src="video.js?v=9.0.0"></script>
+<script src="viewer.js?v=9.0.0"></script>
+<script src="diff.js?v=9.0.0"></script>
 </head>
 <body>
 <main class="container">
@@ -45,7 +45,7 @@
       <a class="btn ghost" id="downloadBtn">다운로드</a>
       <a class="btn ghost" id="resubmitBtn" hidden>수정본 올리기</a>
       <a class="btn ghost" id="letterBtn" hidden>공문대장에 등록</a>
-      <button class="btn ghost" id="visBtn" hidden>🔒 공개 범위</button>
+      <button class="btn ghost" id="visBtn" hidden>공개 범위</button>
       <button class="btn ghost" id="deleteBtn" hidden style="color:var(--bad)">삭제</button>
     </div>
     <div class="notice" id="rejectedNotice" hidden></div>
@@ -166,7 +166,7 @@
   document.getElementById('title').textContent = doc.title;
   App.loadTeams().then(() => { if (doc.team_id || (doc.viewers && doc.viewers.length)) document.getElementById('title').insertAdjacentHTML('beforeend', ' ' + App.accessBadge(doc)); });
   document.getElementById('meta').textContent = doc.kind === 'form'
-    ? `${nameOf[doc.uploader_id] || ''} · ${fmtDate(doc.created_at)} · 📝 ${(doc.form && doc.form.type) || '양식'}${doc.version > 1 ? ` · v${doc.version}` : ''}`
+    ? `${nameOf[doc.uploader_id] || ''} · ${fmtDate(doc.created_at)} · 양식 ${(doc.form && doc.form.type) || '양식'}${doc.version > 1 ? ` · v${doc.version}` : ''}`
     : `${nameOf[doc.uploader_id] || ''} · ${fmtDate(doc.created_at)} · ${doc.file_name} ${fmtSize(doc.file_size)}${doc.version > 1 ? ` · v${doc.version}` : ''}`;
   document.getElementById('desc').textContent = doc.description || '';
 
@@ -270,14 +270,14 @@
     } else if (viewUrl && App.isHtml(f)) {
       // 웹 PT: 격리 상자에서 실행하고, 발표는 크롬 새 창(present.html)으로
       openBtn.href = App.pageUrl('present.html', { id: doc.id, f: f.path });
-      openBtn.textContent = '🌐 크롬 새 창에서 열기 (발표)';
+      openBtn.textContent = '크롬 새 창에서 열기 (발표)';
       Viewer.plain(f.path);
       viewer.innerHTML = '<p class="muted">웹 PT 불러오는 중…</p>';
       try {
         const text = await App.loadHtmlText(viewUrl);
         viewer.innerHTML = '';
         viewer.appendChild(App.htmlFrame(text, f.name));
-        viewer.insertAdjacentHTML('beforeend', `<p class="muted html-pt-tip">슬라이드는 화면을 한 번 누른 뒤 ←/→ 키로 넘깁니다. 발표할 때는 위의 <b>크롬 새 창에서 열기</b>나 ⛶ 전체화면을 누르세요.
+        viewer.insertAdjacentHTML('beforeend', `<p class="muted html-pt-tip">슬라이드는 화면을 한 번 누른 뒤 ←/→ 키로 넘깁니다. 발표할 때는 위의 <b>크롬 새 창에서 열기</b>나 전체화면을 누르세요.
           같은 폴더의 사진 파일은 함께 올라가지 않으니, 사진은 HTML 안에 넣거나 인터넷 주소로 넣어 주세요.</p>`);
       } catch (e) {
         console.warn(e);
@@ -366,7 +366,7 @@
   if ((doc.uploader_id === me.id || me.role === 'admin') && (await App.loadTeams())) {
     const vb = document.getElementById('visBtn');
     vb.hidden = false;
-    vb.textContent = doc.viewers && doc.viewers.length ? `👤 지정한 ${doc.viewers.length}명만 (바꾸기)` : doc.team_id ? `🔒 ${App.teamName(doc.team_id)}만 (바꾸기)` : '🌐 전체 공개 (바꾸기)';
+    vb.textContent = doc.viewers && doc.viewers.length ? `지정한 ${doc.viewers.length}명만 (바꾸기)` : doc.team_id ? `${App.teamName(doc.team_id)}만 (바꾸기)` : '전체 공개 (바꾸기)';
     vb.onclick = async () => {
       const w = document.createElement('div');
       w.className = 'modal-back';
@@ -446,7 +446,7 @@
     row.hidden = !v5 || (!doc.due_date && !(owner && doc.status === 'pending'));
     if (row.hidden) return;
     document.getElementById('dueText').innerHTML = doc.due_date
-      ? `⏰ 컨펌 기한 ${doc.due_date.slice(5).replace('-', '/')} (${dday(doc.due_date)})` : '⏰ 기한 없음';
+      ? `컨펌 기한 ${doc.due_date.slice(5).replace('-', '/')} (${dday(doc.due_date)})` : '기한 없음';
     const inp = document.getElementById('dueInput');
     inp.hidden = !(owner && ['pending', 'none'].includes(doc.status));
     inp.value = doc.due_date || '';
@@ -464,7 +464,7 @@
     const { data, error } = await sb.rpc('nudge_doc', { p_doc: docId, p_kind: kind });
     btn.disabled = false;
     if (error) return toast(errMsg(error), true);
-    if (data) App.sendMail(btn, { label: `📮 ${data}명에게 전달` });
+    if (data) App.sendMail(btn, { label: `${data}명에게 전달` });
     toast(data ? `${data}명에게 알림을 보냈습니다.` : '보낼 사람이 없습니다.');
   }
   document.getElementById('nudgeApprovers').onclick = (e) => nudge('approvers', e.target);
@@ -489,7 +489,7 @@
     const { error } = await sb.rpc('add_approvers', { p_doc_id: docId, p_approvers: ids });
     e.target.disabled = false;
     if (error) return toast(errMsg(error), true);
-    App.sendMail(e.target, { label: `📮 ${ids.map(id => App.honor(id)).join(', ')}께 전달` });
+    App.sendMail(e.target, { label: `${ids.map(id => App.honor(id)).join(', ')}께 전달` });
     pick.hidden = true;
     toast(`${ids.map(id => App.honor(id)).join(', ')}께 컨펌을 요청했습니다.`);
     loadSteps();
@@ -509,7 +509,7 @@
     b.disabled = false;
     if (error) return toast(errMsg(error), true);
     document.getElementById('actComment').value = '';
-    App.sendMail(b, { label: decision === 'approved' ? '✅ 컨펌 결과 전달' : '↩️ 반려 결과 전달' });
+    App.sendMail(b, { label: decision === 'approved' ? '컨펌 결과 전달' : '반려 결과 전달' });
     toast(decision === 'approved' ? '컨펌했습니다.' : '반려했습니다.');
     loadSteps();
   };
@@ -829,7 +829,7 @@
       const { data: c } = await sb.from('cases').select('id,name').eq('id', doc.case_id).maybeSingle();
       if (c) {
         const el = document.getElementById('caseLink');
-        el.innerHTML = `⚖️ 사건: <a href="case.html?id=${encodeURIComponent(c.id)}">${esc(c.name)}</a>`;
+        el.innerHTML = `사건: <a href="case.html?id=${encodeURIComponent(c.id)}">${esc(c.name)}</a>`;
         el.hidden = false;
       }
     }
@@ -841,7 +841,7 @@
       const { data: vs } = await sb.from('approval_steps').select('doc_id,approver_id,state,step_order').in('doc_id', list.map(v => v.id)).order('step_order');
       (vs || []).forEach(s => (stepsOf[s.doc_id] = stepsOf[s.doc_id] || []).push(s));
     }
-    const ICON = { approved: '✅', rejected: '↩️', current: '⏳', waiting: '⏳', skipped: '—' };
+    const ICON = { approved: '', rejected: '', current: '', waiting: '', skipped: '' };
     const latest = list.length ? list[list.length - 1] : doc;
     if (list.length > 1) {
       document.getElementById('versionsCard').hidden = false;

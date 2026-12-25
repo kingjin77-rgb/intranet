@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=8.5.0">
+<link rel="stylesheet" href="style.css?v=9.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=8.5.0"></script>
-<script src="app.js?v=8.5.0"></script>
-<script src="xmas.js?v=8.5.0"></script>
+<script src="config.js?v=9.0.0"></script>
+<script src="app.js?v=9.0.0"></script>
+<script src="xmas.js?v=9.0.0"></script>
 </head>
 <body>
 <main class="container">
@@ -148,11 +148,11 @@
   document.getElementById('docCount').textContent = list.length ? `${list.length}건` : '';
   document.getElementById('docs').innerHTML = list.length ? list.map(d => `
     <a class="doc-item" href="doc.html?id=${encodeURIComponent(d.id)}">
-      <div class="row1"><span>${d.kind === 'form' ? '📝' : fileIcon(d.file_type, d.file_name)}</span>
+      <div class="row1"><span>${d.kind === 'form' ? fileIcon('form') : fileIcon(d.file_type, d.file_name)}</span>
         <span class="title">${esc(d.title)}</span>
         ${d.version > 1 ? `<span class="badge none">v${d.version}</span>` : ''}${statusBadge(d.status)}</div>
       <div class="meta"><span>${esc(d.uploader_name)} · ${fmtDate(d.created_at)}</span>
-        ${d.kind === 'form' && d.form && d.form.amount ? `<span>💰 ${App.fmtWon(d.form.amount)}</span>` : ''}</div>
+        ${d.kind === 'form' && d.form && d.form.amount ? `<span>${App.fmtWon(d.form.amount)}</span>` : ''}</div>
     </a>`).join('') : '<p class="muted">아직 이 사건에 올린 문서가 없습니다.</p>';
   const cost = costs.data;
   document.getElementById('cost').textContent = App.fmtWon(cost ? cost.approved_amount : 0);
@@ -262,7 +262,7 @@
       const open = (data || []).filter(t => t.status !== 'done');
       const today = App.ymdLocal(new Date());
       document.getElementById('taskCount').textContent = open.length ? `${open.length}건` : '';
-      document.getElementById('caseTasks').innerHTML = open.length ? open.map(t => `<li><a href="tasks.html">${t.status === 'doing' ? '🔄' : '⬜'} ${esc(t.title)}</a>
+      document.getElementById('caseTasks').innerHTML = open.length ? open.map(t => `<li><a href="tasks.html">${t.status === 'doing' ? '<span class="badge pending">진행</span> ' : ''}${esc(t.title)}</a>
         <span class="when${t.due_date && t.due_date < today ? ' bad-text' : ''}">${esc(nameOf[t.assignee_id] || '')}${t.due_date ? ' · ' + App.ddayDate(t.due_date) : ''}</span></li>`).join('')
         : '<li class="empty-li">남은 할 일이 없습니다. [＋ 업무 지시]로 맡기세요.</li>';
     }
@@ -288,17 +288,17 @@
     const who = Object.fromEntries((names.data || []).map(p => [p.id, p.name]));
     const items = [];
     const link = (d) => `doc.html?id=${encodeURIComponent(d)}`;
-    docs.forEach(d => items.push({ at: d.created_at, icon: d.kind === 'form' ? '📝' : '📄', html: `<a href="${link(d.id)}">${esc(d.title)}</a>${d.version > 1 ? ` <span class="badge none">v${d.version}</span>` : ''} 올림 · ${esc(who[d.uploader_id] || '')}` }));
-    (steps.data || []).filter(s2 => ['approved', 'rejected'].includes(s2.state)).forEach(s2 => items.push({ at: s2.acted_at, icon: s2.state === 'approved' ? '✅' : '↩️',
+    docs.forEach(d => items.push({ at: d.created_at, icon: d.kind === 'form' ? '양식' : '문서', html: `<a href="${link(d.id)}">${esc(d.title)}</a>${d.version > 1 ? ` <span class="badge none">v${d.version}</span>` : ''} 올림 · ${esc(who[d.uploader_id] || '')}` }));
+    (steps.data || []).filter(s2 => ['approved', 'rejected'].includes(s2.state)).forEach(s2 => items.push({ at: s2.acted_at, icon: s2.state === 'approved' ? '컨펌' : '반려',
       html: `${esc(who[s2.approver_id] || '')} ${s2.state === 'approved' ? '컨펌' : '반려'} · <a href="${link(s2.doc_id)}">${esc(title[s2.doc_id] || '')}</a>${s2.comment ? ` <span class="muted">"${esc(s2.comment.slice(0, 60))}"</span>` : ''}` }));
-    (cms.data || []).forEach(x => items.push({ at: x.created_at, icon: '💬', html: `${esc(who[x.user_id] || '')}: ${esc((x.body || '📎 첨부').slice(0, 80))} · <a href="${link(x.doc_id)}">${esc(title[x.doc_id] || '')}</a>` }));
-    (evs.data || []).forEach(x => items.push({ at: x.starts_at, icon: '📅', html: `${esc(App.EVENT_KIND[x.kind] || '일정')}: ${esc(x.title)}${x.location ? ' · ' + esc(x.location) : ''}`, future: new Date(x.starts_at) > new Date() }));
+    (cms.data || []).forEach(x => items.push({ at: x.created_at, icon: '댓글', html: `${esc(who[x.user_id] || '')}: ${esc((x.body || '첨부').slice(0, 80))} · <a href="${link(x.doc_id)}">${esc(title[x.doc_id] || '')}</a>` }));
+    (evs.data || []).forEach(x => items.push({ at: x.starts_at, icon: '일정', html: `${esc(App.EVENT_KIND[x.kind] || '일정')}: ${esc(x.title)}${x.location ? ' · ' + esc(x.location) : ''}`, future: new Date(x.starts_at) > new Date() }));
     (tks.data || []).forEach(x => {
-      items.push({ at: x.created_at, icon: '📌', html: `업무 지시: ${esc(x.title)} → ${esc(who[x.assignee_id] || '')}` });
-      if (x.done_at) items.push({ at: x.done_at, icon: '☑️', html: `업무 완료: ${esc(x.title)} · ${esc(who[x.assignee_id] || '')}` });
+      items.push({ at: x.created_at, icon: '업무', html: `업무 지시: ${esc(x.title)} → ${esc(who[x.assignee_id] || '')}` });
+      if (x.done_at) items.push({ at: x.done_at, icon: '완료', html: `업무 완료: ${esc(x.title)} · ${esc(who[x.assignee_id] || '')}` });
     });
-    (pays.data || []).forEach(x => items.push({ at: x.paid_on + 'T12:00:00', icon: '💰', html: `입금 ${App.fmtWon(x.amount)}${x.method ? ' · ' + esc(x.method) : ''}` }));
-    (cons.data || []).forEach(x => items.push({ at: x.created_at, icon: '📞', html: `상담: ${esc(x.client_name)} · ${esc((x.summary || '').slice(0, 60))}` }));
+    (pays.data || []).forEach(x => items.push({ at: x.paid_on + 'T12:00:00', icon: '입금', html: `입금 ${App.fmtWon(x.amount)}${x.method ? ' · ' + esc(x.method) : ''}` }));
+    (cons.data || []).forEach(x => items.push({ at: x.created_at, icon: '상담', html: `상담: ${esc(x.client_name)} · ${esc((x.summary || '').slice(0, 60))}` }));
     items.sort((a, b) => new Date(b.at) - new Date(a.at));
     let shown = 30;
     const draw = () => {

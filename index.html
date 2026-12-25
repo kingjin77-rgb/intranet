@@ -14,11 +14,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=8.5.0">
+<link rel="stylesheet" href="style.css?v=9.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=8.5.0"></script>
-<script src="app.js?v=8.5.0"></script>
-<script src="xmas.js?v=8.5.0"></script>
+<script src="config.js?v=9.0.0"></script>
+<script src="app.js?v=9.0.0"></script>
+<script src="xmas.js?v=9.0.0"></script>
 </head>
 <body>
 <main class="container">
@@ -51,7 +51,7 @@
   const me = await App.requireAuth();
 
   let docs = [], allDocs = [], stepsOf = {}, nameOf = {}, seen = new Set(), memberCount = 0, tab = 'all';
-  const ICON = { approved: '✅', rejected: '↩️', current: '⏳', waiting: '⏳', skipped: '—' };
+  const ICON = { approved: '', rejected: '', current: '', waiting: '', skipped: '' };
   const WORD = { approved: '컨펌', rejected: '반려', current: '대기', waiting: '대기', skipped: '—' };
 
   async function load() {
@@ -97,27 +97,27 @@
 
     const list = document.getElementById('list');
     if (!rows.length) {
-      list.innerHTML = `<div class="empty">${tab === 'myturn' ? '컨펌할 문서가 없습니다 👍' : tab === 'history' ? '컨펌 기록이 없습니다' : '문서가 없습니다'}</div>`;
+      list.innerHTML = `<div class="empty">${tab === 'myturn' ? '컨펌할 문서가 없습니다' : tab === 'history' ? '컨펌 기록이 없습니다' : '문서가 없습니다'}</div>`;
       return;
     }
     list.innerHTML = rows.map(x => `
       <a class="doc-item" href="doc.html?id=${encodeURIComponent(x.id)}">
         <div class="row1">
-          <span>${x.kind === 'form' ? '📝' : fileIcon(x.file_type, x.file_name)}</span>
+          <span>${x.kind === 'form' ? fileIcon('form') : fileIcon(x.file_type, x.file_name)}</span>
           <span class="title">${esc(x.title)}</span>
           ${App.accessBadge(x)}
           ${x.version > 1 || x.is_latest === false ? `<span class="badge none">v${x.version}${x.is_latest === false ? " (예전 버전)" : ""}</span>` : ''}
-          ${(x.extra_files || []).length ? `<span class="badge none" title="파일 ${x.extra_files.length + 1}개">📎 ${x.extra_files.length + 1}</span>` : ''}
+          ${(x.extra_files || []).length ? `<span class="badge none" title="파일 ${x.extra_files.length + 1}개">첨부 ${x.extra_files.length + 1}</span>` : ''}
           ${x.current_approver_id === me.id ? '<span class="badge myturn">내 차례</span>' : ''}
           ${x.due_date && x.status === 'pending' ? App.dueBadge(x.due_date) : ''}
           ${!seen.has(x.id) && x.uploader_id !== me.id ? '<span class="badge pending">NEW</span>' : ''}
           ${statusBadge(x.status)}
         </div>
         <div class="meta">
-          ${x.case_name ? `<span>⚖️ ${esc(x.case_name)}</span>` : ''}
+          ${x.case_name ? `<span>${esc(x.case_name)}</span>` : ''}
           <span>${esc(x.uploader_name)} · ${fmtDate(x.created_at)}</span>
           <span>열람 ${x.view_count}/${memberCount}명</span>
-          <span>💬 ${x.comment_count}</span>
+          <span>의견 ${x.comment_count}</span>
         </div>
         ${(stepsOf[x.id] || []).length ? `<div class="step-chips">${stepsOf[x.id].map(r => `<span class="step-chip ${r.state}${r.approver_id === me.id ? ' me' : ''}"
           title="${r.acted_at ? fmtDate(r.acted_at) : ''}">${ICON[r.state] || ''} ${esc(nameOf[r.approver_id] || '(퇴사자)')}${r.approver_id === me.id ? '(나)' : ''} ${WORD[r.state] || ''}</span>`).join('')}</div>` : ''}
@@ -133,12 +133,12 @@
   };
   document.getElementById('search').oninput = render;
   document.getElementById('caseFilter').onchange = render;
-  // 공개 범위 필터: 전체 / 🌐 공개 / 🔒 팀 (관리자는 모든 팀, 팀원은 내 팀)
+  // 공개 범위 필터: 전체 / 공개 / 팀 (관리자는 모든 팀, 팀원은 내 팀)
   App.loadTeams().then(teams => {
     const opts = App.teamChoices(me);
     if (!teams || !opts.length) return;
     const tf = document.getElementById('teamFilter');
-    tf.innerHTML = '<option value="">전체 범위</option><option value="public">전체 공개만</option>' + opts.map(t => `<option value="${esc(t.id)}">🔒 ${esc(t.name)}</option>`).join('');
+    tf.innerHTML = '<option value="">전체 범위</option><option value="public">전체 공개만</option>' + opts.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
     tf.hidden = false;
     tf.onchange = render;
     render();

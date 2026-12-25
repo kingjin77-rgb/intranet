@@ -12,12 +12,12 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=8.5.0">
+<link rel="stylesheet" href="style.css?v=9.0.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=8.5.0"></script>
-<script src="app.js?v=8.5.0"></script>
-<script src="xmas.js?v=8.5.0"></script>
-<script src="video.js?v=8.5.0"></script>
+<script src="config.js?v=9.0.0"></script>
+<script src="app.js?v=9.0.0"></script>
+<script src="xmas.js?v=9.0.0"></script>
+<script src="video.js?v=9.0.0"></script>
 </head>
 <body>
 <main class="container" style="max-width:640px">
@@ -44,7 +44,7 @@
         <span class="muted" id="dropHint">파일을 고르거나 여기에 끌어다 놓으세요</span>
       </div>
       <ul class="file-pick" id="fileList"></ul>
-      <p class="muted" style="margin-top:6px">바로 보기: PDF, 사진, 워드(.docx), 엑셀(.xlsx), 🎬 영상(50MB 넘으면 자동으로 줄여서 올림), 🌐 웹 PT(.html) &nbsp;·&nbsp; ⬇️ 다운로드해야 보임: PPT, 한글, ZIP, 옛날 형식(.doc·.xls)</p>
+      <p class="muted" style="margin-top:6px">바로 보기: PDF, 사진, 워드(.docx), 엑셀(.xlsx), 영상(50MB 넘으면 자동으로 줄여서 올림), 웹 PT(.html) &nbsp;·&nbsp; 다운로드해야 보임: PPT, 한글, ZIP, 옛날 형식(.doc·.xls)</p>
       <div class="notice" id="previewNotice" hidden></div>
     </div>
 
@@ -117,7 +117,7 @@
   function renderPicker() {
     document.getElementById('picker').innerHTML = approvers.map((id, i) => `
       <li>
-        <span class="n">✍️</span>
+        <span class="n">${i + 1}</span>
         <span class="grow">${esc(byId[id].name)} <span class="muted">${esc(byId[id].dept || '')}</span></span>
         <button type="button" data-act="del" data-i="${i}" aria-label="빼기">✕</button>
       </li>`).join('');
@@ -323,9 +323,9 @@
   async function finish(docId) {
     const due = document.getElementById('dueDate').value;
     if (due && approvers.length) await sb.rpc('set_doc_due', { p_doc: docId, p_due: due });
-    // ✉️ 컨펌 요청이 날아가는 모습을 잠깐 보여준 뒤 문서 화면으로
+    // 컨펌 요청이 날아가는 모습을 잠깐 보여준 뒤 문서 화면으로
     if (approvers.length) {
-      App.sendMail(document.getElementById('submitBtn'), { label: '📮 컨펌 요청 전달' });
+      App.sendMail(document.getElementById('submitBtn'), { label: '컨펌 요청 전달' });
       await new Promise(r => setTimeout(r, 1100));
     }
     location.replace(`doc.html?id=${encodeURIComponent(docId)}&new=1`);
