@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=9.1.1">
+<link rel="stylesheet" href="style.css?v=9.2.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=9.1.1"></script>
-<script src="app.js?v=9.1.1"></script>
-<script src="xmas.js?v=9.1.1"></script>
+<script src="config.js?v=9.2.0"></script>
+<script src="app.js?v=9.2.0"></script>
+<script src="xmas.js?v=9.2.0"></script>
 </head>
 <body>
 <main class="container" style="max-width:860px">
@@ -64,6 +64,10 @@
         r => ({ href: `doc.html?id=${encodeURIComponent(r.doc_id)}`, icon: '댓글', title: (r.documents && r.documents.title) || '문서', body: r.body,
                 meta: [r.profiles && r.profiles.name, fmtDate(r.created_at)] })],
     ];
+    // 파일 속 글자(PDF·글 파일). 기능이 아직 없는 DB 면 결과 없이 넘어간다
+    jobs.push(['body', '파일 본문', sb.rpc('search_file_texts', { p_q: q, p_limit: LIMIT }),
+      r => ({ href: r.doc_id ? `doc.html?id=${encodeURIComponent(r.doc_id)}` : 'library.html', icon: fileIcon('', r.name), title: r.doc_title || r.lib_title || r.name,
+              body: (r.snippet || '').replace(/\s+/g, ' '), meta: [r.doc_id ? '문서함' : '자료실', r.name, fmtDate(r.created_at)] })]);
     if (v4) jobs.push(['chat', '채팅', sb.from('chat_messages').select('id,room_id,body,created_at,profiles(name),chat_rooms(kind,name)').ilike('body', like).is('deleted_at', null).order('created_at', { ascending: false }).limit(LIMIT),
       r => ({ href: `chat.html#${r.room_id}`, icon: '채팅', title: r.chat_rooms && r.chat_rooms.kind === 'all' ? '전체 채팅' : (r.chat_rooms && r.chat_rooms.name) || '1:1 대화', body: r.body,
               meta: [r.profiles && r.profiles.name, fmtDate(r.created_at)] })]);

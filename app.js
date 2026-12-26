@@ -6,7 +6,7 @@
   const sb = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
 
   // 배포할 때마다 version.json 과 함께 올린다. 다르면 "새 버전" 안내를 띄운다.
-  const APP_VERSION = '9.1.1';
+  const APP_VERSION = '9.2.0';
 
   const STATUS_LABEL = { pending: '컨펌중', approved: '컨펌완료', rejected: '반려', none: '공유' };
 
@@ -1085,6 +1085,85 @@
   /** 화면을 옮겨 다녀도 이어지도록 기억해 두는 대화의 최대 글자 수 */
   const AI_DOCK_KEEP_CHARS = 60000;
   // ─────────────────────────────────
+  // =====================================================================
+  // 파일 본문 색인: PDF·글 파일의 글자를 뽑아 DB(file_texts)에 넣어 둔다
+  //   → 통합 검색과 AI 비서가 "파일 속 낱말"로 찾을 수 있다.
+  //   누가 시키지 않아도, 로그인한 화면이 한가할 때 아직 안 뽑은 파일을 몇 개씩 처리한다.
+  //   읽을 수 있는 사람은 그 파일을 볼 수 있는 사람뿐이다(DB 보안 규칙).
+  // =====================================================================
+  // ───────────── 조절판 ─────────────
+  /** 화면을 한 번 열 때 처리하는 파일 수 */
+  const INDEX_PER_VISIT = 2;
+  /** 화면을 연 뒤 색인을 시작하기까지 기다리는 시간(밀리초) */
+  const INDEX_DELAY_MS = 8000;
+  /** 색인하는 파일 최대 크기: PC / 휴대폰(데이터 절약) */
+  const INDEX_MAX_BYTES_PC = 30 * 1024 * 1024, INDEX_MAX_BYTES_PHONE = 5 * 1024 * 1024;
+  /** 파일 하나에서 저장하는 최대 글자 수 · 읽는 최대 쪽수 */
+  const INDEX_MAX_CHARS = 200000, INDEX_MAX_PAGES = 300;
+  /** pdf.js 주소 (viewer.js 와 같은 판) */
+  const INDEX_PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/';
+  // ─────────────────────────────────
+  /** 파일에서 글자를 뽑는다. 돌려주는 값: { body, pages } · 못 읽는 형식이면 null */
+  async function fileText(blob, name) {
+    const ext = ((String(name || '').match(/\.([A-Za-z0-9]{1,8})$/) || [, ''])[1]).toLowerCase();
+    const tidy = (t) => t.replace(/\u0000/g, '').replace(/[ \t\u00a0]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, INDEX_MAX_CHARS);
+    if (ext === 'pdf') {
+      await loadScript(INDEX_PDFJS + 'pdf.min.js');
+      const lib = window.pdfjsLib;
+      if (!lib || !lib.getDocument) throw new Error('pdf.js 를 불러오지 못했습니다');
+      lib.GlobalWorkerOptions.workerSrc = INDEX_PDFJS + 'pdf.worker.min.js';
+      const pdf = await lib.getDocument({ data: await blob.arrayBuffer() }).promise;
+      let out = '';
+      const n = Math.min(pdf.numPages, INDEX_MAX_PAGES);
+      for (let i = 1; i <= n && out.length < INDEX_MAX_CHARS; i++) {
+        const page = await pdf.getPage(i);
+        const tc = await page.getTextContent();
+        const line = tc.items.map(it => it.str + (it.hasEOL ? '\n' : ' ')).join('').trim();
+        if (line) out += `\n\n[${i}쪽]\n` + line;       // 쪽 표시를 남겨 두면 검색 결과와 AI 가 쪽수를 말할 수 있다
+        page.cleanup();
+      }
+      const pages = pdf.numPages;
+      try { await pdf.destroy(); } catch {}
+      return { body: tidy(out), pages };
+    }
+    if (['txt', 'md', 'csv'].includes(ext)) return { body: tidy(await blob.text()), pages: null };
+    if (ext === 'html' || ext === 'htm') {
+      const doc = new DOMParser().parseFromString(await blob.text(), 'text/html');
+      doc.querySelectorAll('script, style, noscript').forEach(e => e.remove());
+      return { body: tidy((doc.body && doc.body.textContent) || ''), pages: null };
+    }
+    return null;
+  }
+  /** 저장소의 파일 하나를 내려받아 글자를 뽑아 넣는다. 성공하면 true */
+  async function indexFile(path, name) {
+    const { data: blob, error } = await sb.storage.from('docs').download(path);
+    if (error || !blob) return false;
+    let t = null;
+    try { t = await fileText(blob, name); } catch (e) { console.warn('본문 색인 실패', name, e); t = { body: '', pages: null }; }   // 깨진 파일은 빈 것으로 남겨 다시 시도하지 않는다
+    if (!t) return false;
+    const { error: e2 } = await sb.from('file_texts').insert({ path, name: String(name || '').slice(0, 200), pages: t.pages, chars: t.body.length, body: t.body });
+    return !e2 || e2.code === '23505';            // 이미 있으면(다른 사람이 먼저 넣음) 된 것으로 본다
+  }
+  /** 화면이 한가할 때 아직 안 뽑은 파일을 몇 개 처리한다 (기능이 없는 DB 면 조용히 넘어간다) */
+  function indexSoon() {
+    setTimeout(async () => {
+      try {
+        if (document.hidden) return;
+        const conn = navigator.connection || {};
+        const phone = window.innerWidth < 900 || conn.saveData === true;
+        const max = phone ? INDEX_MAX_BYTES_PHONE : INDEX_MAX_BYTES_PC;
+        const { data, error } = await sb.rpc('files_to_index', { p_limit: INDEX_PER_VISIT + 3 });
+        if (error || !Array.isArray(data)) return;
+        let done = 0;
+        for (const f of data) {
+          if (done >= INDEX_PER_VISIT) break;
+          if (f.size && f.size > max) continue;
+          if (await indexFile(f.path, f.name)) done++;
+        }
+      } catch (e) { console.warn('본문 색인', e); }
+    }, INDEX_DELAY_MS);
+  }
+
   // ───────────── AI 답 받기 (AI 도우미 화면과 AI 비서 창이 함께 쓴다) ─────────────
   /** 답이 길어 서버가 "이어서"를 부를 때 화면이 다시 부르는 최대 횟수 */
   const AI_MAX_CONT = 8;
@@ -1337,6 +1416,7 @@
     watchInbox(profile);
     setTimeout(() => { try { tipBars(); } catch (e) { console.warn(e); } }, 600);
     try { aiDock(); } catch (e) { console.warn(e); }
+    indexSoon();
     setTimeout(() => maybeAskAlerts(profile).catch(() => {}), 1200);
     // 알림을 이미 허용한 기기는 조용히 푸시 구독을 맞춰 둔다
     if ('Notification' in window && Notification.permission === 'granted') subscribePush(profile).catch(() => {});
@@ -1640,5 +1720,5 @@
     (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
   }
 
-  window.App = { aiAsk, navIcon, accessBadge, tipBars, browserKind, loadTeams, teamName, teamBadge, teamChoices, visPicker, me: () => myProfile, unlockChat, isHtml, loadHtmlText, htmlFrame, openInbox: () => myProfile && openInbox(myProfile), alertState, hasV64, openProfile: () => myProfile && openProfileDialog(myProfile), honor, avatar, avColor, people, remember, signAvatars, sendMail, setTheme, hasV6, V6_NOTICE_TEXT, saveFile, dueBadge, hasV5, V5_NOTICE, logActivity, attachMention, hasV4, V4_NOTICE, refreshChatBadge: () => refreshChat(), snapshotFile, uploadFile, sb, cfg, configured, esc, fmtDate, fmtSize, statusBadge, toast, errMsg, copyText, pageUrl, requireAuth, loadMembers, loadScript, fileIcon, setBadge, hasV2, V2_NOTICE, hasV3, V3_NOTICE, TASK_STATUS, CONSULT_STATUS, ymdLocal, ddayDate, loadCases, EVENT_KIND, fmtWon, dday, openPasswordDialog, STATUS_LABEL };
+  window.App = { aiAsk, fileText, indexFile, navIcon, accessBadge, tipBars, browserKind, loadTeams, teamName, teamBadge, teamChoices, visPicker, me: () => myProfile, unlockChat, isHtml, loadHtmlText, htmlFrame, openInbox: () => myProfile && openInbox(myProfile), alertState, hasV64, openProfile: () => myProfile && openProfileDialog(myProfile), honor, avatar, avColor, people, remember, signAvatars, sendMail, setTheme, hasV6, V6_NOTICE_TEXT, saveFile, dueBadge, hasV5, V5_NOTICE, logActivity, attachMention, hasV4, V4_NOTICE, refreshChatBadge: () => refreshChat(), snapshotFile, uploadFile, sb, cfg, configured, esc, fmtDate, fmtSize, statusBadge, toast, errMsg, copyText, pageUrl, requireAuth, loadMembers, loadScript, fileIcon, setBadge, hasV2, V2_NOTICE, hasV3, V3_NOTICE, TASK_STATUS, CONSULT_STATUS, ymdLocal, ddayDate, loadCases, EVENT_KIND, fmtWon, dday, openPasswordDialog, STATUS_LABEL };
 })();

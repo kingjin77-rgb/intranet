@@ -42,7 +42,7 @@ export function jlToolDefs() {
   return [
     {
       name: 'jl_search',
-      description: '법무법인 제이엘 인트라넷에서 사내 자료를 찾는다. 문서함(doc), 자료실(library), 사건(case), 공문대장(letter), 공지(notice), 업무(task), 일정(event), 상담(consult)의 제목·설명·메모를 낱말로 검색한다. 파일 속 본문은 검색하지 않으므로, 제목에 들어갈 만한 낱말로 찾고 jl_read 로 열어 본다. 질문한 사람이 볼 수 있는 자료만 나온다.',
+      description: '법무법인 제이엘 인트라넷에서 사내 자료를 찾는다. 문서함(doc), 자료실(library), 사건(case), 공문대장(letter), 공지(notice), 업무(task), 일정(event), 상담(consult)의 제목·설명·메모를 낱말로 검색한다. PDF·글 파일은 파일 속 본문도 함께 찾아 앞뒤 글([n쪽] 표시 포함)을 보여 준다. 스캔본·한글(HWP)·워드는 본문이 없으니 제목에 들어갈 만한 낱말로도 찾는다. 자세한 내용은 jl_read 로 연다. 질문한 사람이 볼 수 있는 자료만 나온다.',
       eager_input_streaming: true,
       input_schema: {
         type: 'object',
@@ -116,6 +116,9 @@ async function search(ctx: JlCtx, input: Record<string, unknown>): Promise<strin
   if (kinds.includes('doc')) run('문서함', rows(db.from('document_summary').select('id,title,description,file_name,kind,status,uploader_name,created_at,case_name,is_latest')
     .or(any(['title', 'description', 'file_name'])).order('created_at', { ascending: false }).limit(PER_KIND * 2))
     .then(r => r.filter(d => d.is_latest !== false).slice(0, PER_KIND).map(d => `- doc ${d.id} | ${short(d.title, 80)} | ${short(d.file_name, 50)} | ${d.uploader_name ?? ''} ${day(d.created_at)}${d.case_name ? ' | 사건: ' + short(d.case_name, 40) : ''}${d.description ? ' | ' + short(d.description, 100) : ''}`)));
+  // 파일 속 글자(PDF·글 파일에서 뽑아 둔 것). 문서함·자료실을 찾을 때 함께 본다
+  if (kinds.includes('doc') || kinds.includes('library')) run('파일 본문', rows(db.rpc('search_file_texts', { p_q: query, p_limit: PER_KIND })).catch(() => [] as Row[])   // 기능이 아직 없는 DB 면 조용히 넘어간다
+    .then(r => r.map(d => `- ${d.doc_id ? 'doc ' + d.doc_id : 'library ' + d.lib_id} | ${short(d.doc_title ?? d.lib_title, 80)} | ${short(d.name, 50)} | 본문: …${short(d.snippet, 300)}…`)));
   if (kinds.includes('library')) run('자료실', rows(db.from('templates').select('id,title,category,memo,file_name,link_url,created_at')
     .or(any(['title', 'memo', 'file_name'])).order('created_at', { ascending: false }).limit(PER_KIND))
     .then(r => r.map(d => `- library ${d.id} | ${short(d.title, 80)} | ${d.category ?? ''} | ${d.link_url ? '링크' : short(d.file_name, 50)}${d.memo ? ' | ' + short(d.memo, 100) : ''}`)));
