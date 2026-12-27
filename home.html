@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=9.3.1">
+<link rel="stylesheet" href="style.css?v=9.4.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=9.3.1"></script>
-<script src="app.js?v=9.3.1"></script>
-<script src="xmas.js?v=9.3.1"></script>
+<script src="config.js?v=9.4.0"></script>
+<script src="app.js?v=9.4.0"></script>
+<script src="xmas.js?v=9.4.0"></script>
 </head>
 <body>
 <main class="container">
@@ -42,6 +42,8 @@
 
   <!-- AI 도우미: 홈에서 바로 묻기 -->
   <form class="card home-ai" id="homeAi" action="ai.html" method="get">
+    <div class="home-ai-holo" id="homeAiHolo" hidden></div>
+    <div class="home-ai-main">
     <div class="home-ai-head"><span class="home-ai-face" id="homeAiFace"></span>
       <div class="home-ai-hello"><b id="homeAiHello">무엇을 도와드릴까요?</b><span class="muted">AI 비서 · 법령·판례와 사내 자료를 찾아 답합니다</span></div>
       <span class="ai-beta">테스트용 (베타)</span><a href="ai.html" class="home-ai-all">전체 화면 →</a></div>
@@ -54,6 +56,7 @@
       <button type="button" class="on" data-mode="law">법률</button><button type="button" data-mode="tax">세무</button><button type="button" data-mode="registry">등기</button><button type="button" data-mode="qna">입예협 답변</button><button type="button" data-mode="letter">공문 초안</button><a href="ai.html?mode=bunyang">분양공고문 분석</a><a href="ai.html?mode=danji">단지분석</a><a href="ai.html?mode=doc">문서 검토</a>
     </div>
     <p class="muted home-ai-note">답은 참고용 초안이며 최종 판단은 담당 변호사님이 합니다. 키 없이 로그인만으로 씁니다.</p>
+    </div>
   </form>
   <script>
     document.getElementById('homeAiModes').addEventListener('click', (e) => {
@@ -113,9 +116,17 @@
     document.getElementById('homeAiFace').innerHTML = App.aiFace('idle', 76);
     document.getElementById('homeAiHello').textContent = `${hi}, ${me.name || ''}님. 무엇을 도와드릴까요?`;
     const face = document.querySelector('#homeAiFace .ai-face'), q = document.getElementById('homeAiQ');
-    const mood = () => { face.dataset.mood = q.value.trim() ? 'think' : 'idle'; };
-    q.addEventListener('input', mood);
-    document.getElementById('homeAi').addEventListener('submit', () => { if (q.value.trim()) face.dataset.mood = 'done'; });
+    let holo = null;
+    const setMood = (m) => { face.dataset.mood = m; if (holo) holo.mood(m); };
+    q.addEventListener('input', () => setMood(q.value.trim() ? 'think' : 'idle'));
+    document.getElementById('homeAi').addEventListener('submit', () => { if (q.value.trim()) setMood('done'); });
+    // 3D 홀로그램 얼굴: 띄우는 데 성공하면 그림 캐릭터 대신 보여 준다 (실패하면 그림 캐릭터 그대로)
+    App.loadScript('face3d.js?v=9.4.0').then(async () => {
+      const box = document.getElementById('homeAiHolo');
+      box.hidden = false;
+      holo = await window.Face3D.mount(box);
+      if (holo) { document.getElementById('homeAiFace').hidden = true; setMood(q.value.trim() ? 'think' : 'idle'); } else box.hidden = true;
+    }).catch((e) => { console.warn(e); document.getElementById('homeAiHolo').hidden = true; });
   } catch (e) { console.warn(e); }
   const now = new Date();
   document.getElementById('hello').textContent = window.Xmas && Xmas.on ? `🎄 메리 크리스마스, ${me.name}님!` : `안녕하세요, ${me.name}님`;

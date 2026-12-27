@@ -1734,3 +1734,13 @@ th { background: var(--surface-2); }
 @media (prefers-reduced-motion: reduce) { .ai-face { animation: none !important; transform: none; } }
 .home-ai-face { min-width: 76px; min-height: 76px; }
 @media (max-width: 899px) { .home-ai-face { min-width: 56px; min-height: 56px; } .home-ai-face .ai-face { width: 56px; height: 56px; } }
+
+/* ---------- 홈 AI 카드: 3D 홀로그램 얼굴 (face3d.js) ---------- */
+.home-ai { display: flex; gap: 16px; align-items: stretch; }
+.home-ai-main { flex: 1; min-width: 0; }
+.home-ai-holo { flex: none; width: 168px; min-height: 176px; border-radius: 6px; overflow: hidden; border: 1px solid rgba(120, 150, 255, .35);
+  background: radial-gradient(120% 90% at 50% 30%, #16224a 0%, #0a1026 60%, #070b1a 100%); }
+.home-ai-holo[hidden], .home-ai-face[hidden] { display: none; }
+.face3d-canvas { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 10px rgba(90, 140, 255, .45)); }
+@media (max-width: 899px) { .home-ai { flex-direction: column; gap: 10px; } .home-ai-holo { width: 100%; height: 190px; min-height: 0; } }
+@media print { .home-ai-holo { display: none; } }
