@@ -1,5 +1,5 @@
-/* AI 비서 3D 얼굴 (인조인간)
-   - 모델: Google GNM Head (Apache 2.0, https://github.com/google/GNM) 로 만든 임의 얼굴. 특정인의 얼굴이 아니다.
+/* AI 비서 3D 얼굴 (금속 투구)
+   - 모델: Google GNM Head (Apache 2.0, https://github.com/google/GNM) 로 만든 임의 머리 모양을 고르게 펴서 투구로 만들었다. 특정인의 얼굴이 아니다.
    - 라이브러리 없이 WebGL 로 직접 그린다. 파일: assets/ai-head.bin (정점·표정 5개·삼각형)
    - 쓰는 법: const h = await Face3D.mount(상자요소);  h.mood('think');  실패하면 null 을 돌려준다(그림 캐릭터 유지)
 */
@@ -17,7 +17,7 @@
   /** 화면 선명도 상한(휴대폰 배터리 절약) */
   const MAX_DPR = 2;
   /** 표정별 섞는 양 [미소, 생각, 활짝, 놀람] */
-  const MOODS = { idle: [0.35, 0, 0, 0], think: [0.05, 0.75, 0, 0], done: [0.3, 0, 0.45, 0], oops: [0, 0, 0, 0.7] };
+  const MOODS = { idle: [0, 0, 0, 0], think: [0, 0, 0, 0], done: [0, 0, 0, 0], oops: [0, 0, 0, 0] };
   // ─────────────────────────────────
   const VS = `attribute vec3 p0, n0, p1, n1, p2, n2, p3, n3, p4, n4, p5, n5; attribute float cat;
     uniform vec4 w; uniform float blink; uniform mat3 rot; uniform float aspect;
@@ -31,41 +31,41 @@
       float z = 3.2 - p.z;                                             // 간단한 원근
       gl_Position = vec4(p.x * 2.55 / aspect, (p.y - 0.05) * 2.55, -p.z * 0.6, z);
     }`;
-  // 인조인간 얼굴: 남색 금속 살결 + 가는 금색 회로선 + 이마 보석 + 빛나는 눈 (독자 디자인)
+  // 제이엘 전용 금속 투구: 남색 금속 + 금색 테두리선 + 빛나는 눈가리개 (독자 디자인)
   const FS = `precision mediump float; varying vec3 vN; varying vec3 vP; varying vec3 vO; varying float vCat; uniform float time; uniform vec3 glow; uniform float power;
     float seam(float v, float at, float wd) { return 1.0 - smoothstep(0.0, wd, abs(v - at)); }
     void main() {
       vec3 n = normalize(vN); float ax = abs(vO.x);
       vec3 L = normalize(vec3(-0.35, 0.6, 0.75)), V = vec3(0.0, 0.0, 1.0);
-      float dif = clamp(dot(n, L), 0.0, 1.0), spec = pow(clamp(dot(n, normalize(L + V)), 0.0, 1.0), 42.0);
-      float spec2 = pow(clamp(dot(n, normalize(vec3(0.6, 0.2, 0.6) + V)), 0.0, 1.0), 24.0);
-      float fres = pow(1.0 - clamp(n.z, 0.0, 1.0), 2.6);
-      vec3 navy = vec3(0.045, 0.085, 0.21), steel = vec3(0.20, 0.30, 0.56), gold = vec3(0.92, 0.70, 0.28);
-      vec3 c = mix(navy, steel, dif * 0.9) + vec3(0.75, 0.88, 1.0) * spec * 0.9 + vec3(0.35, 0.5, 0.9) * spec2 * 0.35 + vec3(0.30, 0.65, 1.0) * fres * 0.7;
-      // 금색 목 고리
-      float plate = step(vO.y, -0.50) * step(-0.57, vO.y);
-      c = mix(c, gold * (0.35 + 0.75 * dif) + vec3(1.0, 0.93, 0.75) * spec, plate * 0.92);
-      // 가는 금색 회로선: 정수리 가운데, 이마, 광대, 턱선, 관자놀이
-      float wd = 0.008;
-      float s = max(seam(ax, 0.0, wd) * step(0.70, vO.y), seam(vO.y, 0.60, wd) * step(0.13, ax));
-      s = max(s, seam(ax + (vO.y - 0.1) * 0.35, 0.46, wd) * step(vO.y, 0.30) * step(-0.22, vO.y));
-      s = max(s, seam(vO.y + ax * 0.55, 0.0, wd) * step(0.24, ax));
-      s = max(s, seam(vO.y - ax * 0.9, 0.42, wd) * step(0.34, ax) * step(vO.y, 0.95));
-      c = mix(c, gold * 1.1, s * 0.9);
-      // 이마의 보석: 마름모꼴로 금빛을 낸다
-      float gem = 1.0 - smoothstep(0.050, 0.062, ax * 1.5 + abs(vO.y - 0.60)); gem *= step(0.2, vO.z);
-      float halo = (1.0 - smoothstep(0.0, 0.16, length(vec2(ax, vO.y - 0.60)))) * step(0.2, vO.z);
-      c += gold * halo * 0.35 * (0.8 + 0.2 * sin(time * 2.0));
-      c = mix(c, vec3(1.0, 0.82, 0.38) * (1.2 + 0.2 * sin(time * 2.0)), gem);
-      // 눈: 흰자·눈동자 자리가 통째로 빛난다 (기분에 따라 색이 바뀐다)
+      float dif = clamp(dot(n, L), 0.0, 1.0), spec = pow(clamp(dot(n, normalize(L + V)), 0.0, 1.0), 48.0);
+      float spec2 = pow(clamp(dot(n, normalize(vec3(0.6, 0.15, 0.6) + V)), 0.0, 1.0), 20.0);
+      float fres = pow(1.0 - clamp(n.z, 0.0, 1.0), 2.4);
+      vec3 navy = vec3(0.04, 0.075, 0.20), steel = vec3(0.19, 0.29, 0.56), gold = vec3(0.92, 0.70, 0.28);
+      vec3 c = mix(navy, steel, dif * 0.9) + vec3(0.8, 0.9, 1.0) * spec * 1.0 + vec3(0.35, 0.5, 0.9) * spec2 * 0.4 + vec3(0.30, 0.65, 1.0) * fres * 0.75;
+      float front = step(0.05, vO.z);
+      // 턱 가리개: 아래쪽 판을 살짝 어둡게 하고 금색 선으로 나눈다
+      float jawLine = vO.y + ax * 0.9;
+      c *= 1.0 - 0.22 * step(jawLine, 0.0) * step(-0.16, vO.y) * front;
+      float wd = 0.010;
+      float s = seam(jawLine, 0.0, wd) * step(-0.16, vO.y) * front;
+      s = max(s, seam(ax, 0.0, wd) * step(0.62, vO.y));                                   // 정수리 가운데 선
+      s = max(s, seam(vO.y - ax * 0.35, 0.60, wd) * front);                               // 이마 선
+      s = max(s, seam(vO.y, -0.50, 0.022));                                               // 목 고리
+      c = mix(c, gold * (0.45 + 0.7 * dif) + vec3(1.0, 0.93, 0.75) * spec, s * 0.92);
+      // 눈가리개: 얼굴 앞쪽을 가로지르는 띠가 빛난다 (기분에 따라 색이 바뀐다)
+      float vy = (vO.y - 0.37 - ax * 0.10) / (0.085 - ax * 0.06);
+      float visor = (1.0 - smoothstep(0.80, 1.0, abs(vy))) * (1.0 - smoothstep(0.40, 0.46, ax)) * front;
       float eye = step(6.5, vCat) * step(vCat, 9.5);
-      c = mix(c, glow * (1.15 + 0.25 * sin(time * 3.0)) * power + vec3(0.35), eye);
-      float socket = (1.0 - smoothstep(0.0, 0.13, length(vec2(ax - 0.215, (vO.y - 0.39) * 1.9)))) * (1.0 - eye);
-      c += glow * socket * 0.55 * power;                                                               // 눈 둘레에 번지는 빛
-      if (vCat > 5.5 && vCat < 6.5) c = vec3(0.75, 0.82, 0.95) * (0.45 + 0.55 * dif); else if (vCat > 2.5 && vCat < 5.5) c = navy * 0.35;                                                    // 입 안·이는 어둡게
-      else if (vCat > 0.5 && vCat < 2.5) c += gold * 0.14;                    // 입술 자리는 금색 띠
-      c *= 0.94 + 0.06 * sin(gl_FragCoord.y * 1.5 + time * 2.0);                                       // 옅은 주사선
-      float fade = smoothstep(-0.92, -0.50, vP.y);                                                      // 어깨 아래로 사라짐
+      visor = max(visor, eye);
+      float sweep = 0.75 + 0.25 * sin(vO.x * 9.0 - time * 2.2);
+      c = mix(c, glow * (0.95 + 0.35 * sweep) * power + vec3(0.25) * power, visor);
+      float halo = (1.0 - smoothstep(1.0, 2.6, abs(vy))) * (1.0 - smoothstep(0.40, 0.60, ax)) * front * (1.0 - visor);
+      c += glow * halo * 0.30 * power;
+      // 볼 옆 숨구멍 세 줄
+      float vent = step(0.30, ax) * step(ax, 0.42) * step(abs(fract((vO.y + 0.02) * 16.0) - 0.5), 0.17) * step(-0.02, vO.y) * step(vO.y, 0.17) * front;
+      c *= 1.0 - 0.55 * vent;
+      c *= 0.95 + 0.05 * sin(gl_FragCoord.y * 1.5 + time * 2.0);
+      float fade = smoothstep(-0.92, -0.50, vP.y);
       gl_FragColor = vec4(c, 1.0) * fade;
     }`;
   /** 기분별 눈 빛깔(빨강·초록·파랑 0~1) */
