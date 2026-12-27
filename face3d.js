@@ -32,7 +32,7 @@
       gl_Position = vec4(p.x * 2.55 / aspect, (p.y - 0.05) * 2.55, -p.z * 0.6, z);
     }`;
   // 제이엘 전용 금속 투구: 남색 금속 + 금색 테두리선 + 얼굴판 + 빛나는 두 눈 (독자 디자인)
-  const FS = `precision mediump float; varying vec3 vN; varying vec3 vP; varying vec3 vO; varying float vCat; uniform float time; uniform vec3 glow; uniform float power;
+  const FS = `precision mediump float; varying vec3 vN; varying vec3 vP; varying vec3 vO; varying float vCat; uniform float time; uniform vec3 glow; uniform float power; uniform float talk;
     float seam(float v, float at, float wd) { return 1.0 - smoothstep(0.0, wd, abs(v - at)); }
     void main() {
       vec3 n = normalize(vN); float ax = abs(vO.x);
@@ -67,7 +67,9 @@
       float halo = (1.0 - smoothstep(0.6, 2.0, length(vec2(ex, ey * 0.45)))) * front * (1.0 - visor);
       c += glow * halo * 0.32 * power;
       // 입 자리: 가로로 가는 틈 하나
-      c *= 1.0 - 0.6 * seam(vO.y, -0.06, 0.012) * step(ax, 0.13) * front;
+      float mouth = seam(vO.y, -0.06, 0.012 + 0.022 * talk * (0.5 + 0.5 * sin(time * 13.0) * sin(time * 5.3))) * step(ax, 0.15) * front;
+      c *= 1.0 - 0.6 * mouth;
+      c = mix(c, glow * (1.2 + 0.4 * sin(time * 13.0)) + vec3(0.25), mouth * talk);                          // 말할 때 입 틈이 빛나며 벌어진다
       // 볼 옆 숨구멍 세 줄
       float vent = step(0.30, ax) * step(ax, 0.42) * step(abs(fract((vO.y + 0.02) * 16.0) - 0.5), 0.17) * step(-0.02, vO.y) * step(vO.y, 0.17) * front;
       c *= 1.0 - 0.55 * vent;
@@ -115,10 +117,10 @@
       d.morph.forEach((m, i) => { attr('p' + (i + 1), m, 3); attr('n' + (i + 1), d.nm[i], 3); });
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, d.tri, gl.STATIC_DRAW);
       gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.clearColor(0, 0, 0, 0);
-      const U = (n) => gl.getUniformLocation(pr, n), uW = U('w'), uB = U('blink'), uR = U('rot'), uA = U('aspect'), uT = U('time'), uG = U('glow'), uP = U('power');
+      const U = (n) => gl.getUniformLocation(pr, n), uW = U('w'), uB = U('blink'), uR = U('rot'), uA = U('aspect'), uT = U('time'), uG = U('glow'), uP = U('power'), uK = U('talk');
       box.textContent = ''; box.appendChild(cv); box.classList.add('face3d-on');
       const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let w = MOODS.idle.slice(), target = MOODS.idle, g = GLOW.idle.slice(), gt = GLOW.idle, yaw = 0, pitch = 0, ty = 0, tp = 0, lastMove = -1e9, blink = 0, nextBlink = performance.now() + 1500, raf = 0, alive = true, seen = true;
+      let w = MOODS.idle.slice(), target = MOODS.idle, g = GLOW.idle.slice(), gt = GLOW.idle, talk = 0, talkTo = 0, yaw = 0, pitch = 0, ty = 0, tp = 0, lastMove = -1e9, blink = 0, nextBlink = performance.now() + 1500, raf = 0, alive = true, seen = true;
       const onMove = (e) => { if (e.pointerType === 'touch') return; const r = cv.getBoundingClientRect(); if (!r.width) return;
         ty = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / REACH)); tp = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / REACH)); lastMove = performance.now(); };
       document.addEventListener('pointermove', onMove, { passive: true });
@@ -134,13 +136,14 @@
           yaw += (ty * MAX_YAW - yaw) * 0.08; pitch += (tp * MAX_PITCH - pitch) * 0.08;
           for (let i = 0; i < 4; i++) w[i] += (target[i] - w[i]) * 0.1;
           for (let i = 0; i < 3; i++) g[i] += (gt[i] - g[i]) * 0.1;
+          talk += (talkTo - talk) * 0.15;
           if (now > nextBlink) { blink = 1; nextBlink = now + BLINK_MIN + Math.random() * (BLINK_MAX - BLINK_MIN); }
           blink = Math.max(0, blink - 0.09);
           const cy = Math.cos(yaw), sy = Math.sin(yaw), cx = Math.cos(pitch), sx = Math.sin(pitch);
           gl.viewport(0, 0, W, H); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
           gl.uniformMatrix3fv(uR, false, [cy, sx * sy, -cx * sy, 0, cx, sx, sy, -sx * cy, cx * cy]);
           gl.uniform4f(uW, w[0], w[1], w[2], w[3]); gl.uniform1f(uB, 0.0); gl.uniform1f(uA, W / H); gl.uniform1f(uT, t);
-          gl.uniform3f(uG, g[0], g[1], g[2]); gl.uniform1f(uP, 1 - 0.85 * Math.sin(Math.min(1, blink) * Math.PI));   // 깜빡일 때 눈빛이 잠깐 꺼진다
+          gl.uniform3f(uG, g[0], g[1], g[2]); gl.uniform1f(uK, talk); gl.uniform1f(uP, 1 - 0.85 * Math.sin(Math.min(1, blink) * Math.PI));   // 깜빡일 때 눈빛이 잠깐 꺼진다
           gl.drawElements(gl.TRIANGLES, d.tri.length, gl.UNSIGNED_SHORT, 0);
         }
         if (seen && !document.hidden && !(still && opt.once !== false && now > 0 && frame.drawn)) raf = requestAnimationFrame(frame);
@@ -148,7 +151,7 @@
       }
       document.addEventListener('visibilitychange', () => { if (!document.hidden && !raf && alive) raf = requestAnimationFrame(frame); });
       raf = requestAnimationFrame(frame);
-      return { mood: (m) => { target = MOODS[m] || MOODS.idle; gt = GLOW[m] || GLOW.idle; if (!raf && alive) raf = requestAnimationFrame(frame); }, canvas: cv,
+      return { mood: (m) => { target = MOODS[m] || MOODS.idle; gt = GLOW[m] || GLOW.idle; talkTo = (m === 'think' || m === 'done') ? 1 : 0; if (!raf && alive) raf = requestAnimationFrame(frame); }, canvas: cv,
         stop: () => { alive = false; cancelAnimationFrame(raf); document.removeEventListener('pointermove', onMove); if (io) io.disconnect(); } };
     } catch (e) { console.warn('3D 얼굴을 띄우지 못했습니다', e); return null; }
   }
