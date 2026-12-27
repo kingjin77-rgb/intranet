@@ -1671,3 +1671,39 @@ th { background: var(--surface-2); }
 .ai-fab.on-chat span { display: none; }
 @media (max-width: 899px) { .ai-fab.on-chat { bottom: calc(136px + env(safe-area-inset-bottom)); } }
 @media print { .ai-fab, .ai-dock { display: none !important; } }
+
+/* ---------- AI 비서 캐릭터 (app.js aiFace) ---------- */
+.ai-face { flex: none; display: block; overflow: visible; }
+.ai-face .f-bg { fill: #f3efe4; stroke: var(--gold); stroke-width: 1.5; }
+.ai-face .f-suit { fill: var(--navy); } .ai-face .f-shirt { fill: #fff; } .ai-face .f-tie { fill: var(--gold); }
+.ai-face .f-skin { fill: #f6d9c0; } .ai-face .f-hair { fill: #2b3447; }
+.ai-face .f-eyes circle, .ai-face .f-eyes-up circle, .ai-face .f-eyes-wide circle { fill: #1d2433; }
+.ai-face .f-eyes-smile path { fill: none; stroke: #1d2433; stroke-width: 1.5; stroke-linecap: round; }
+.ai-face .f-glass circle, .ai-face .f-glass path { fill: none; stroke: #a8853f; stroke-width: 1.1; stroke-linecap: round; }
+.ai-face .f-mouth { fill: none; stroke: #9a4a3c; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.ai-face .m-done { fill: #fff; } .ai-face .m-oops { fill: #7a3328; stroke: none; }
+.ai-face .f-dots circle { fill: var(--gold); } .ai-face .f-spark { fill: var(--gold); } .ai-face .f-drop { fill: #7fb2e0; }
+/* 표정마다 보이는 부품 */
+.ai-face .f-eyes-up, .ai-face .f-eyes-smile, .ai-face .f-eyes-wide, .ai-face .m-think, .ai-face .m-done, .ai-face .m-oops,
+.ai-face .f-dots, .ai-face .f-spark, .ai-face .f-drop { display: none; }
+.ai-face[data-mood="think"] .f-eyes, .ai-face[data-mood="think"] .m-idle { display: none; }
+.ai-face[data-mood="think"] .f-eyes-up, .ai-face[data-mood="think"] .m-think, .ai-face[data-mood="think"] .f-dots { display: inline; }
+.ai-face[data-mood="done"] .f-eyes, .ai-face[data-mood="done"] .m-idle { display: none; }
+.ai-face[data-mood="done"] .f-eyes-smile, .ai-face[data-mood="done"] .m-done, .ai-face[data-mood="done"] .f-spark { display: inline; }
+.ai-face[data-mood="oops"] .f-eyes, .ai-face[data-mood="oops"] .m-idle { display: none; }
+.ai-face[data-mood="oops"] .f-eyes-wide, .ai-face[data-mood="oops"] .m-oops, .ai-face[data-mood="oops"] .f-drop { display: inline; }
+/* 움직임: 평소 눈 깜빡임, 생각 중 점 깜빡임, 완료 반짝 */
+.ai-face .f-eyes { transform-box: fill-box; transform-origin: center; animation: aiBlink 5s infinite; }
+.ai-face[data-mood="think"] .f-dots circle { animation: aiDot 1.2s infinite; }
+.ai-face[data-mood="think"] .f-dots circle:nth-child(2) { animation-delay: .2s; } .ai-face[data-mood="think"] .f-dots circle:nth-child(3) { animation-delay: .4s; }
+.ai-face[data-mood="done"] .f-spark { transform-box: fill-box; transform-origin: center; animation: aiSpark .9s ease-out 2; }
+@keyframes aiBlink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+@keyframes aiDot { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+@keyframes aiSpark { 0% { transform: scale(.3) rotate(0); opacity: 0; } 60% { transform: scale(1.15) rotate(40deg); opacity: 1; } 100% { transform: scale(1) rotate(45deg); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ai-face * { animation: none !important; } }
+.ai-fab { align-items: center; padding-left: 6px; }
+.ai-fab .ai-face { margin-right: 2px; }
+#aiDockFace { display: inline-flex; }
+.ai-dock-hello { display: flex; align-items: center; gap: 10px; margin-bottom: 2px; } .ai-dock-hello b { font-size: calc(15px * var(--fs)); }
+@media (max-width: 899px) { .ai-fab { padding-left: 5px; } }
+.ai-fab.on-chat { padding-left: 4px; } .ai-fab.on-chat .ai-face { width: 26px; height: 26px; }
