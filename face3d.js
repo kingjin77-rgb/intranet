@@ -31,7 +31,7 @@
       float z = 3.2 - p.z;                                             // 간단한 원근
       gl_Position = vec4(p.x * 2.55 / aspect, (p.y - 0.05) * 2.55, -p.z * 0.6, z);
     }`;
-  // 제이엘 전용 금속 투구: 남색 금속 + 금색 테두리선 + 빛나는 눈가리개 (독자 디자인)
+  // 제이엘 전용 금속 투구: 남색 금속 + 금색 테두리선 + 얼굴판 + 빛나는 두 눈 (독자 디자인)
   const FS = `precision mediump float; varying vec3 vN; varying vec3 vP; varying vec3 vO; varying float vCat; uniform float time; uniform vec3 glow; uniform float power;
     float seam(float v, float at, float wd) { return 1.0 - smoothstep(0.0, wd, abs(v - at)); }
     void main() {
@@ -49,18 +49,25 @@
       float wd = 0.010;
       float s = seam(jawLine, 0.0, wd) * step(-0.16, vO.y) * front;
       s = max(s, seam(ax, 0.0, wd) * step(0.62, vO.y));                                   // 정수리 가운데 선
-      s = max(s, seam(vO.y - ax * 0.35, 0.60, wd) * front);                               // 이마 선
       s = max(s, seam(vO.y, -0.50, 0.022));                                               // 목 고리
       c = mix(c, gold * (0.45 + 0.7 * dif) + vec3(1.0, 0.93, 0.75) * spec, s * 0.92);
-      // 눈가리개: 얼굴 앞쪽을 가로지르는 띠가 빛난다 (기분에 따라 색이 바뀐다)
-      float vy = (vO.y - 0.37 - ax * 0.10) / (0.085 - ax * 0.06);
-      float visor = (1.0 - smoothstep(0.80, 1.0, abs(vy))) * (1.0 - smoothstep(0.40, 0.46, ax)) * front;
+      // 얼굴판: 앞쪽 판을 조금 밝게 하고 금색 선으로 두른다
+      float fp = (ax / 0.43) * (ax / 0.43) + ((vO.y - 0.24) / 0.45) * ((vO.y - 0.24) / 0.45);
+      float plate = (1.0 - smoothstep(0.97, 1.0, fp)) * front;
+      c = mix(c, c * 1.25 + steel * 0.10, plate);
+      c = mix(c, gold * (0.45 + 0.7 * dif) + vec3(1.0, 0.93, 0.75) * spec, seam(fp, 1.0, 0.035) * front * 0.92);
+      // 두 눈: 바깥쪽이 올라간 날카로운 틈이 빛난다 (기분에 따라 색이 바뀐다)
+      float ex = (ax - 0.215) / 0.135;
+      float ey = (vO.y - 0.375 - (ax - 0.215) * 0.30) / (0.040 - 0.014 * ex);
+      float slit = (1.0 - smoothstep(0.75, 1.0, abs(ex))) * (1.0 - smoothstep(0.70, 1.0, abs(ey))) * front;
       float eye = step(6.5, vCat) * step(vCat, 9.5);
-      visor = max(visor, eye);
-      float sweep = 0.75 + 0.25 * sin(vO.x * 9.0 - time * 2.2);
-      c = mix(c, glow * (0.95 + 0.35 * sweep) * power + vec3(0.25) * power, visor);
-      float halo = (1.0 - smoothstep(1.0, 2.6, abs(vy))) * (1.0 - smoothstep(0.40, 0.60, ax)) * front * (1.0 - visor);
-      c += glow * halo * 0.30 * power;
+      float visor = max(slit, eye * (1.0 - smoothstep(0.9, 1.3, abs(ey))));
+      float sweep = 0.8 + 0.2 * sin(time * 2.6);
+      c = mix(c, glow * (1.0 + 0.3 * sweep) * power + vec3(0.30) * power, visor);
+      float halo = (1.0 - smoothstep(0.6, 2.0, length(vec2(ex, ey * 0.45)))) * front * (1.0 - visor);
+      c += glow * halo * 0.32 * power;
+      // 입 자리: 가로로 가는 틈 하나
+      c *= 1.0 - 0.6 * seam(vO.y, -0.06, 0.012) * step(ax, 0.13) * front;
       // 볼 옆 숨구멍 세 줄
       float vent = step(0.30, ax) * step(ax, 0.42) * step(abs(fract((vO.y + 0.02) * 16.0) - 0.5), 0.17) * step(-0.02, vO.y) * step(vO.y, 0.17) * front;
       c *= 1.0 - 0.55 * vent;
