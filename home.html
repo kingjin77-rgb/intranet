@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=9.3.0">
+<link rel="stylesheet" href="style.css?v=9.3.1">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=9.3.0"></script>
-<script src="app.js?v=9.3.0"></script>
-<script src="xmas.js?v=9.3.0"></script>
+<script src="config.js?v=9.3.1"></script>
+<script src="app.js?v=9.3.1"></script>
+<script src="xmas.js?v=9.3.1"></script>
 </head>
 <body>
 <main class="container">
@@ -42,7 +42,9 @@
 
   <!-- AI 도우미: 홈에서 바로 묻기 -->
   <form class="card home-ai" id="homeAi" action="ai.html" method="get">
-    <div class="home-ai-head"><b>AI 도우미에게 물어보기</b><span class="ai-beta">테스트용 (베타)</span><a href="ai.html" class="home-ai-all">전체 화면 →</a></div>
+    <div class="home-ai-head"><span class="home-ai-face" id="homeAiFace"></span>
+      <div class="home-ai-hello"><b id="homeAiHello">무엇을 도와드릴까요?</b><span class="muted">AI 비서 · 법령·판례와 사내 자료를 찾아 답합니다</span></div>
+      <span class="ai-beta">테스트용 (베타)</span><a href="ai.html" class="home-ai-all">전체 화면 →</a></div>
     <div class="home-ai-row">
       <input type="text" name="q" id="homeAiQ" maxlength="2000" autocomplete="off" placeholder="예) 입주가 3개월 늦어지면 지체상금을 받을 수 있나요?">
       <button class="btn" type="submit">물어보기</button>
@@ -104,6 +106,17 @@
 (async () => {
   const { sb, esc, fmtDate, statusBadge, fileIcon } = App;
   const me = await App.requireAuth();
+  // AI 비서 캐릭터와 인사 (글을 적는 동안은 '생각 중' 표정)
+  try {
+    const hour = new Date().getHours();
+    const hi = hour < 5 ? '늦은 시간까지 수고 많으십니다' : hour < 11 ? '좋은 아침입니다' : hour < 14 ? '점심은 드셨습니까' : hour < 18 ? '좋은 오후입니다' : '오늘도 수고 많으셨습니다';
+    document.getElementById('homeAiFace').innerHTML = App.aiFace('idle', 76);
+    document.getElementById('homeAiHello').textContent = `${hi}, ${me.name || ''}님. 무엇을 도와드릴까요?`;
+    const face = document.querySelector('#homeAiFace .ai-face'), q = document.getElementById('homeAiQ');
+    const mood = () => { face.dataset.mood = q.value.trim() ? 'think' : 'idle'; };
+    q.addEventListener('input', mood);
+    document.getElementById('homeAi').addEventListener('submit', () => { if (q.value.trim()) face.dataset.mood = 'done'; });
+  } catch (e) { console.warn(e); }
   const now = new Date();
   document.getElementById('hello').textContent = window.Xmas && Xmas.on ? `🎄 메리 크리스마스, ${me.name}님!` : `안녕하세요, ${me.name}님`;
   // 내 아바타: 누르면 내 정보(아바타 고르기) 창
