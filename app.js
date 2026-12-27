@@ -6,7 +6,7 @@
   const sb = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
 
   // 배포할 때마다 version.json 과 함께 올린다. 다르면 "새 버전" 안내를 띄운다.
-  const APP_VERSION = '9.2.0';
+  const APP_VERSION = '9.3.0';
 
   const STATUS_LABEL = { pending: '컨펌중', approved: '컨펌완료', rejected: '반려', none: '공유' };
 
@@ -1290,6 +1290,36 @@
     closeList();
     return out;
   }
+  // AI 비서 캐릭터 (그림 파일 없이 SVG 로 그린다). mood: idle 평소 · think 생각 중 · done 완료 · oops 오류
+  //   표정은 data-mood 값에 따라 style.css 가 바꾼다. 색은 화면 색 변수(남색·금색)를 따른다.
+  /** 완료·오류 표정을 보여 주는 시간(밀리초) */
+  const AI_MOOD_DONE_MS = 3000, AI_MOOD_OOPS_MS = 5000;
+  let aiFaceN = 0;
+  function aiFace(mood = 'idle', size = 28) {
+    const cid = 'aiFaceClip' + (++aiFaceN);   // 한 화면에 여러 개 그려도 겹치지 않게
+    return `<svg class="ai-face" data-mood="${mood}" width="${size}" height="${size}" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+      <defs><clipPath id="${cid}"><circle cx="24" cy="24" r="22.2"/></clipPath></defs>
+      <circle class="f-bg" cx="24" cy="24" r="23"/>
+      <g clip-path="url(#${cid})"><path class="f-suit" d="M7 48c1-9 7-13 17-13s16 4 17 13z"/>
+      <path class="f-shirt" d="M19 35l5 6 5-6-5-2z"/>
+      <path class="f-tie" d="M22.6 38.2L24 36.6l1.4 1.6-.9 8h-1z"/></g>
+      <ellipse class="f-skin" cx="24" cy="23" rx="11.5" ry="12.5"/>
+      <path class="f-hair" d="M12 21c-1-9 5-14 12-14s13 5 12 14c-2-5-5-7-9-7.500-4 1.800-9 2.500-12 2.200-1.500 1.300-2.500 3-3 5.300z"/>
+      <g class="f-eyes"><circle cx="19" cy="24" r="1.700"/><circle cx="29" cy="24" r="1.700"/></g>
+      <g class="f-eyes-up"><circle cx="19.800" cy="22.800" r="1.700"/><circle cx="29.800" cy="22.800" r="1.700"/></g>
+      <g class="f-eyes-smile"><path d="M17 24.600q2-2.600 4 0"/><path d="M27 24.600q2-2.600 4 0"/></g>
+      <g class="f-eyes-wide"><circle cx="19" cy="24" r="2.200"/><circle cx="29" cy="24" r="2.200"/></g>
+      <g class="f-glass"><circle cx="19" cy="24" r="4.300"/><circle cx="29" cy="24" r="4.300"/><path d="M23.300 24h1.400M14.700 23.500l-2.200-1M33.300 23.500l2.200-1"/></g>
+      <path class="f-mouth m-idle" d="M21 30.500q3 1.800 6 0"/>
+      <path class="f-mouth m-think" d="M22 31h4.500"/>
+      <path class="f-mouth m-done" d="M20 29.800q4 4.200 8 0z"/>
+      <ellipse class="f-mouth m-oops" cx="24" cy="31" rx="1.800" ry="2.200"/>
+      <g class="f-dots"><circle cx="37" cy="9" r="1.500"/><circle cx="41" cy="6" r="1.900"/><circle cx="33.500" cy="12.500" r="1.100"/></g>
+      <path class="f-spark" d="M39 5l1 2.800 2.800 1-2.800 1-1 2.800-1-2.800-2.800-1 2.800-1z"/>
+      <path class="f-drop" d="M38 11c1.600 2.200 2.300 3.400 2.300 4.500a2.300 2.300 0 0 1-4.600 0c0-1.100.7-2.300 2.300-4.500z"/>
+    </svg>`.replace(/(\d)\.(\d)00\b/g, '$1.$2');
+  }
+
   function aiDock() {
     const here = location.pathname.split('/').pop() || 'index.html';
     if (AI_DOCK_SKIP.includes(here) || document.getElementById('aiFab')) return;
@@ -1311,16 +1341,24 @@
       } catch {}
     };
     let busy = false, live = null, waitText = '';
+    // 캐릭터 표정: 답을 만드는 동안 '생각 중', 끝나면 잠깐 '완료', 실패하면 잠깐 '오류', 그 뒤 평소로
+    let mood = 'idle', moodTimer = 0;
+    function setMood(m, backMs) {
+      mood = m; clearTimeout(moodTimer);
+      document.querySelectorAll('#aiDock .ai-face, #aiFab .ai-face').forEach(f => { f.dataset.mood = f.closest('.ai-dock-hello') && m !== 'oops' ? 'idle' : m; });
+      if (backMs) moodTimer = setTimeout(() => setMood('idle'), backMs);
+    }
 
     const fab = document.createElement('button');
     fab.type = 'button'; fab.id = 'aiFab'; fab.className = 'ai-fab'; fab.title = 'AI 비서에게 묻기';
     fab.setAttribute('aria-label', 'AI 비서 열기');
-    fab.innerHTML = '<b>AI</b><span>비서</span>';
+    fab.innerHTML = aiFace('idle', 30) + '<b>AI</b><span>비서</span>';
     const dock = document.createElement('aside');
     dock.id = 'aiDock'; dock.className = 'ai-dock'; dock.hidden = true;
     dock.setAttribute('role', 'dialog'); dock.setAttribute('aria-label', 'AI 비서');
     dock.innerHTML = `
       <div class="ai-dock-head">
+        <span id="aiDockFace">${aiFace('idle', 30)}</span>
         <b>AI 비서</b>
         <span class="ai-dock-ctx">${page ? (page.kind === 'doc' ? '지금 보는 문서를 알고 답합니다' : '지금 보는 사건을 알고 답합니다') : '사내 자료를 찾아 답합니다'}</span>
         <button type="button" class="btn ghost small" id="aiDockNew" title="대화를 비우고 새로 시작">새 대화</button>
@@ -1345,7 +1383,7 @@
       $('aiDockFull').href = st.chatId ? pageUrl('ai.html', { chat: st.chatId }) : 'ai.html';
       $('aiDockSend').disabled = busy; $('aiDockNew').disabled = busy;
       if (!st.turns.length && !live) {
-        msgs.innerHTML = `<div class="ai-dock-empty"><p class="muted">문서함·자료실·사건·공문대장·공지·업무·일정에서 찾아 읽고 답합니다. 법령·판례도 물어볼 수 있습니다.</p>
+        msgs.innerHTML = `<div class="ai-dock-empty"><div class="ai-dock-hello">${aiFace(mood === 'oops' ? 'oops' : 'idle', 56)}<b>무엇을 도와드릴까요?</b></div><p class="muted">문서함·자료실·사건·공문대장·공지·업무·일정에서 찾아 읽고 답합니다. 법령·판례도 물어볼 수 있습니다.</p>
           ${EXAMPLES.map(x => `<button type="button" class="btn ghost small" data-ex="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
         return;
       }
@@ -1372,7 +1410,8 @@
       busy = true; q.value = '';
       st.turns.push({ role: 'user', text });
       live = { text: '' }; waitText = '';
-      paint();
+      paint(); setMood('think');
+      let failed = false;
       try {
         const r = await aiAsk({ action: 'chat', mode: 'law', text, ...(st.chatId ? { chat_id: st.chatId } : {}), ...(page ? { page } : {}) }, {
           chat: (d) => { st.chatId = d.chat_id; },
@@ -1383,10 +1422,10 @@
       } catch (e) {
         if (live.text.trim()) st.turns.push({ role: 'assistant', text: live.text + '\n\n(중간에 끊겼습니다)' });
         else { st.turns.pop(); q.value = text; }
-        toast(e.message || '답을 받지 못했습니다', true);
+        toast(e.message || '답을 받지 못했습니다', true); failed = true;
       }
       live = null; busy = false;
-      keep(); paint();
+      keep(); paint(); setMood(failed ? 'oops' : 'done', failed ? AI_MOOD_OOPS_MS : AI_MOOD_DONE_MS);
     }
   }
 
@@ -1720,5 +1759,5 @@
     (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
   }
 
-  window.App = { aiAsk, fileText, indexFile, navIcon, accessBadge, tipBars, browserKind, loadTeams, teamName, teamBadge, teamChoices, visPicker, me: () => myProfile, unlockChat, isHtml, loadHtmlText, htmlFrame, openInbox: () => myProfile && openInbox(myProfile), alertState, hasV64, openProfile: () => myProfile && openProfileDialog(myProfile), honor, avatar, avColor, people, remember, signAvatars, sendMail, setTheme, hasV6, V6_NOTICE_TEXT, saveFile, dueBadge, hasV5, V5_NOTICE, logActivity, attachMention, hasV4, V4_NOTICE, refreshChatBadge: () => refreshChat(), snapshotFile, uploadFile, sb, cfg, configured, esc, fmtDate, fmtSize, statusBadge, toast, errMsg, copyText, pageUrl, requireAuth, loadMembers, loadScript, fileIcon, setBadge, hasV2, V2_NOTICE, hasV3, V3_NOTICE, TASK_STATUS, CONSULT_STATUS, ymdLocal, ddayDate, loadCases, EVENT_KIND, fmtWon, dday, openPasswordDialog, STATUS_LABEL };
+  window.App = { aiAsk, aiFace, fileText, indexFile, navIcon, accessBadge, tipBars, browserKind, loadTeams, teamName, teamBadge, teamChoices, visPicker, me: () => myProfile, unlockChat, isHtml, loadHtmlText, htmlFrame, openInbox: () => myProfile && openInbox(myProfile), alertState, hasV64, openProfile: () => myProfile && openProfileDialog(myProfile), honor, avatar, avColor, people, remember, signAvatars, sendMail, setTheme, hasV6, V6_NOTICE_TEXT, saveFile, dueBadge, hasV5, V5_NOTICE, logActivity, attachMention, hasV4, V4_NOTICE, refreshChatBadge: () => refreshChat(), snapshotFile, uploadFile, sb, cfg, configured, esc, fmtDate, fmtSize, statusBadge, toast, errMsg, copyText, pageUrl, requireAuth, loadMembers, loadScript, fileIcon, setBadge, hasV2, V2_NOTICE, hasV3, V3_NOTICE, TASK_STATUS, CONSULT_STATUS, ymdLocal, ddayDate, loadCases, EVENT_KIND, fmtWon, dday, openPasswordDialog, STATUS_LABEL };
 })();
