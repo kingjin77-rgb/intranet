@@ -1707,3 +1707,30 @@ th { background: var(--surface-2); }
 .ai-dock-hello { display: flex; align-items: center; gap: 10px; margin-bottom: 2px; } .ai-dock-hello b { font-size: calc(15px * var(--fs)); }
 @media (max-width: 899px) { .ai-fab { padding-left: 5px; } }
 .ai-fab.on-chat { padding-left: 4px; } .ai-fab.on-chat .ai-face { width: 26px; height: 26px; }
+
+/* 홈 AI 카드: 캐릭터와 인사 */
+.home-ai-face { flex: none; display: inline-flex; min-width: 60px; min-height: 60px; }
+.home-ai-hello { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 220px; }
+.home-ai-hello b { font-size: calc(17px * var(--fs)); } .home-ai-hello span { font-size: calc(13px * var(--fs)); }
+@media (max-width: 899px) { .home-ai-face { min-width: 48px; min-height: 48px; } .home-ai-face .ai-face { width: 48px; height: 48px; } .home-ai-hello b { font-size: calc(15.5px * var(--fs)); } }
+
+/* ---------- AI 비서 캐릭터: 입체 움직임 ---------- */
+@property --px { syntax: '<number>'; inherits: true; initial-value: 0; }
+@property --py { syntax: '<number>'; inherits: true; initial-value: 0; }
+.ai-face { --px: 0; --py: 0; animation: aiLook 9s ease-in-out infinite; transform: perspective(160px) rotateY(calc(var(--px) * 16deg)) rotateX(calc(var(--py) * -12deg)); will-change: transform; }
+.ai-face.track { animation: none; transition: --px .18s ease-out, --py .18s ease-out; }
+.ai-face .L1 { transform: translate(calc(var(--px) * .5px), 0); }
+.ai-face .L2 { transform: translate(calc(var(--px) * 1.6px), calc(var(--py) * 1.1px)); }
+.ai-face .L3 { transform: translate(calc(var(--px) * 3.4px), calc(var(--py) * 2.3px)); }
+.ai-face .L4 { transform: translate(calc(var(--px) * 2.7px), calc(var(--py) * 1.8px)); }
+.ai-face .L5 { transform: translate(calc(var(--px) * -1.5px), calc(var(--py) * -1px)); }
+.ai-face .f-shade { fill: #dcb99c; transform: translate(calc(var(--px) * -1.4px), 0); }
+.ai-face .f-hair { transform: translate(calc(var(--px) * -1.1px), calc(var(--py) * -.8px)); }
+.ai-face[data-mood="think"] { animation: aiNod 2.4s ease-in-out infinite; }
+.ai-face[data-mood="done"] { animation: aiYes .5s ease-in-out 2; }
+@keyframes aiLook { 0%, 100% { --px: 0; --py: 0; } 12% { --px: .75; --py: -.1; } 30% { --px: .75; --py: -.1; } 45% { --px: 0; --py: .25; } 60% { --px: -.8; --py: -.05; } 78% { --px: -.8; --py: -.05; } 90% { --px: 0; --py: 0; } }
+@keyframes aiNod { 0%, 100% { --px: .35; --py: -.75; } 50% { --px: -.35; --py: -.75; } }
+@keyframes aiYes { 0%, 100% { --px: 0; --py: 0; } 50% { --px: 0; --py: .9; } }
+@media (prefers-reduced-motion: reduce) { .ai-face { animation: none !important; transform: none; } }
+.home-ai-face { min-width: 76px; min-height: 76px; }
+@media (max-width: 899px) { .home-ai-face { min-width: 56px; min-height: 56px; } .home-ai-face .ai-face { width: 56px; height: 56px; } }

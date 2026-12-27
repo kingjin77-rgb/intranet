@@ -6,7 +6,7 @@
   const sb = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
 
   // 배포할 때마다 version.json 과 함께 올린다. 다르면 "새 버전" 안내를 띄운다.
-  const APP_VERSION = '9.3.0';
+  const APP_VERSION = '9.3.1';
 
   const STATUS_LABEL = { pending: '컨펌중', approved: '컨펌완료', rejected: '반려', none: '공유' };
 
@@ -1300,24 +1300,55 @@
     return `<svg class="ai-face" data-mood="${mood}" width="${size}" height="${size}" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
       <defs><clipPath id="${cid}"><circle cx="24" cy="24" r="22.2"/></clipPath></defs>
       <circle class="f-bg" cx="24" cy="24" r="23"/>
-      <g clip-path="url(#${cid})"><path class="f-suit" d="M7 48c1-9 7-13 17-13s16 4 17 13z"/>
+      <g clip-path="url(#${cid})"><g class="L1"><path class="f-suit" d="M5 50c1-10 8-15 19-15s18 5 19 15z"/>
       <path class="f-shirt" d="M19 35l5 6 5-6-5-2z"/>
-      <path class="f-tie" d="M22.6 38.2L24 36.6l1.4 1.6-.9 8h-1z"/></g>
-      <ellipse class="f-skin" cx="24" cy="23" rx="11.5" ry="12.5"/>
-      <path class="f-hair" d="M12 21c-1-9 5-14 12-14s13 5 12 14c-2-5-5-7-9-7.500-4 1.800-9 2.500-12 2.200-1.500 1.300-2.500 3-3 5.300z"/>
-      <g class="f-eyes"><circle cx="19" cy="24" r="1.700"/><circle cx="29" cy="24" r="1.700"/></g>
+      <path class="f-tie" d="M22.6 38.2L24 36.6l1.4 1.6-.9 8h-1z"/></g></g>
+      <g class="L2"><ellipse class="f-shade" cx="24" cy="24.5" rx="11.5" ry="12.5"/><ellipse class="f-skin" cx="24" cy="23" rx="11.5" ry="12.5"/></g>
+      <g class="L3"><g class="f-eyes"><circle cx="19" cy="24" r="1.700"/><circle cx="29" cy="24" r="1.700"/></g>
       <g class="f-eyes-up"><circle cx="19.800" cy="22.800" r="1.700"/><circle cx="29.800" cy="22.800" r="1.700"/></g>
       <g class="f-eyes-smile"><path d="M17 24.600q2-2.600 4 0"/><path d="M27 24.600q2-2.600 4 0"/></g>
       <g class="f-eyes-wide"><circle cx="19" cy="24" r="2.200"/><circle cx="29" cy="24" r="2.200"/></g>
-      <g class="f-glass"><circle cx="19" cy="24" r="4.300"/><circle cx="29" cy="24" r="4.300"/><path d="M23.300 24h1.400M14.700 23.500l-2.200-1M33.300 23.500l2.200-1"/></g>
       <path class="f-mouth m-idle" d="M21 30.500q3 1.800 6 0"/>
       <path class="f-mouth m-think" d="M22 31h4.500"/>
       <path class="f-mouth m-done" d="M20 29.800q4 4.200 8 0z"/>
-      <ellipse class="f-mouth m-oops" cx="24" cy="31" rx="1.800" ry="2.200"/>
-      <g class="f-dots"><circle cx="37" cy="9" r="1.500"/><circle cx="41" cy="6" r="1.900"/><circle cx="33.500" cy="12.500" r="1.100"/></g>
+      <ellipse class="f-mouth m-oops" cx="24" cy="31" rx="1.800" ry="2.200"/></g>
+      <g class="L4"><g class="f-glass"><circle cx="19" cy="24" r="4.300"/><circle cx="29" cy="24" r="4.300"/><path d="M23.300 24h1.400M14.700 23.500l-2.200-1M33.300 23.500l2.200-1"/></g>
+      <path class="f-hair" d="M12 21c-1-9 5-14 12-14s13 5 12 14c-2-5-5-7-9-7.500-4 1.800-9 2.500-12 2.200-1.500 1.300-2.500 3-3 5.300z"/></g>
+      <g class="L5"><g class="f-dots"><circle cx="37" cy="9" r="1.500"/><circle cx="41" cy="6" r="1.900"/><circle cx="33.500" cy="12.500" r="1.100"/></g>
       <path class="f-spark" d="M39 5l1 2.800 2.800 1-2.800 1-1 2.800-1-2.800-2.800-1 2.800-1z"/>
-      <path class="f-drop" d="M38 11c1.600 2.200 2.300 3.400 2.300 4.500a2.300 2.300 0 0 1-4.600 0c0-1.100.7-2.300 2.300-4.500z"/>
+      <path class="f-drop" d="M38 11c1.600 2.200 2.300 3.400 2.300 4.500a2.300 2.300 0 0 1-4.600 0c0-1.100.7-2.300 2.300-4.500z"/></g>
     </svg>`.replace(/(\d)\.(\d)00\b/g, '$1.$2');
+  }
+
+  // 캐릭터를 입체로 움직인다: 마우스(손가락)를 따라 고개를 돌리고, 가만히 있으면 혼자 좌우를 둘러본다.
+  //   얼굴 부품을 층(L1~L5)으로 나눠 층마다 다르게 밀어 깊이를 낸다. 값은 --px, --py (-1 ~ 1) 로 style.css 에 넘긴다.
+  /** 고개를 돌리기 시작하는 거리(픽셀): 이보다 멀면 최대로 돌린 상태 */
+  const AI_FACE_REACH = 380;
+  /** 마우스가 멈춘 뒤 혼자 둘러보기로 돌아가는 시간(밀리초) */
+  const AI_FACE_IDLE_MS = 2500;
+  let aiFaceOn = false;
+  function aiFaceTrack() {
+    if (aiFaceOn || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    aiFaceOn = true;
+    let x = 0, y = 0, raf = 0, timer = 0;
+    const apply = () => {
+      raf = 0;
+      document.querySelectorAll('.ai-face').forEach(f => {
+        const r = f.getBoundingClientRect();
+        if (!r.width) return;
+        const dx = (x - (r.left + r.width / 2)) / AI_FACE_REACH, dy = (y - (r.top + r.height / 2)) / AI_FACE_REACH;
+        f.classList.add('track');
+        f.style.setProperty('--px', Math.max(-1, Math.min(1, dx)).toFixed(3));
+        f.style.setProperty('--py', Math.max(-1, Math.min(1, dy)).toFixed(3));
+      });
+    };
+    document.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') return;        // 손가락으로 밀 때는 따라가지 않는다(혼자 둘러보기 유지)
+      x = e.clientX; y = e.clientY;
+      if (!raf) raf = requestAnimationFrame(apply);
+      clearTimeout(timer);
+      timer = setTimeout(() => document.querySelectorAll('.ai-face.track').forEach(f => { f.classList.remove('track'); f.style.removeProperty('--px'); f.style.removeProperty('--py'); }), AI_FACE_IDLE_MS);
+    }, { passive: true });
   }
 
   function aiDock() {
@@ -1455,6 +1486,7 @@
     watchInbox(profile);
     setTimeout(() => { try { tipBars(); } catch (e) { console.warn(e); } }, 600);
     try { aiDock(); } catch (e) { console.warn(e); }
+    try { aiFaceTrack(); } catch (e) { console.warn(e); }
     indexSoon();
     setTimeout(() => maybeAskAlerts(profile).catch(() => {}), 1200);
     // 알림을 이미 허용한 기기는 조용히 푸시 구독을 맞춰 둔다
