@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=9.4.4">
+<link rel="stylesheet" href="style.css?v=9.5.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=9.4.4"></script>
-<script src="app.js?v=9.4.4"></script>
-<script src="xmas.js?v=9.4.4"></script>
+<script src="config.js?v=9.5.0"></script>
+<script src="app.js?v=9.5.0"></script>
+<script src="xmas.js?v=9.5.0"></script>
 </head>
 <body>
 <main class="container">
@@ -24,7 +24,7 @@
   <div id="v5"></div>
   <div class="tabs" id="tabs">
     <button class="tab active" data-tab="clock">출퇴근</button>
-    <button class="tab" data-tab="leave">휴가·외근 <span id="leaveBadge"></span></button>
+    <button class="tab" data-tab="leave">휴가·외근 <small class="muted">테스트</small> <span id="leaveBadge"></span></button>
     <button class="tab" data-tab="book">회의실·차량 예약</button>
   </div>
 
@@ -56,15 +56,17 @@
   <!-- 휴가·외근 -->
   <section data-pane="leave" hidden>
     <form class="card" id="leaveForm">
-      <h2>신청</h2>
+      <h2>휴가 신청 <span class="badge none" title="정식 사용 전 시험 운영 중입니다">테스트용</span></h2>
+      <p class="muted" id="lLine" style="margin:-4px 0 8px" hidden></p>
       <div class="grid2">
         <div><label for="lKind">종류</label>
           <select id="lKind"><option>연차</option><option>오전반차</option><option>오후반차</option><option>외근</option><option>출장</option><option>병가</option><option>경조</option><option>기타</option></select></div>
-        <div><label for="lApprover">승인자</label><select id="lApprover" required></select></div>
+        <div id="lApproverBox"><label for="lApprover">승인자</label><select id="lApprover" required></select></div>
         <div><label for="lStart">시작일</label><input type="date" id="lStart" required></div>
         <div><label for="lEnd">종료일</label><input type="date" id="lEnd" required></div>
       </div>
       <label for="lReason">사유 (선택)</label><input type="text" id="lReason" maxlength="200" placeholder="예) 가족 행사 / ○○법원 변론">
+      <p class="muted" style="margin:6px 0 0">일수 <b id="lDays">1</b>일 (주말 제외) · 1개월 내 최초 신청은 연차(반차)를 우선 사용합니다.</p>
       <div class="btn-row"><button class="btn" type="submit">신청하기</button></div>
     </form>
     <div class="card" id="toApproveCard" hidden>
@@ -206,31 +208,63 @@
   const cands = Object.values(people).filter(p => p.active && p.id !== me.id).sort((a, b) => (b.role === 'admin') - (a.role === 'admin'));
   apSel.innerHTML = cands.map(p => `<option value="${p.id}">${esc(p.name)}${p.role === 'admin' ? ' (관리자)' : ''}</option>`).join('');
   document.getElementById('lStart').value = document.getElementById('lEnd').value = kst();
+  // 결재선(022): 정해진 결재자가 있으면 승인자를 고르지 않는다. DB 업데이트 전이면 예전 방식 그대로
+  /** 휴가신청서 양식의 종류 */
+  const LEAVE_KINDS = ['연차', '월차', '오전반차', '오후반차', '병가', '경조사', '공가', '여름휴가', '예비군', '외근', '출장', '기타'];
+  let line = null;
+  const who = (id) => { const p = people[id]; return p ? `${p.name}${p.title ? ' ' + p.title : ''}` : ''; };
+  const lineText = (first, fin) => [first, fin].filter(Boolean).map(who).join(' → ');
+  sb.rpc('leave_line').then(({ data, error }) => {
+    if (error || !data) return;
+    line = data;
+    document.getElementById('lKind').innerHTML = LEAVE_KINDS.map(k => `<option>${k}</option>`).join('');
+    const el = document.getElementById('lLine'); el.hidden = false;
+    if (data.fixed) {
+      document.getElementById('lApproverBox').hidden = true; apSel.required = false;
+      el.innerHTML = `결재선: <b>${esc(lineText(data.first, data.final))}</b> (신청하면 순서대로 자동 전달됩니다)`;
+    } else {
+      const wait = [!data.first && data.first_name, !data.final && data.final_name].filter(Boolean);
+      el.textContent = wait.length ? `결재자 ${wait.join('·')} 님이 아직 인트라넷에 가입하지 않아, 지금은 승인자를 직접 고릅니다.` : '승인자를 직접 고릅니다.';
+    }
+  });
+  /** 주말을 뺀 일수. 반차는 0.5일 */
+  const leaveDays = (kind, a, b) => {
+    if (/반차/.test(kind)) return 0.5;
+    let n = 0; const d = new Date(a + 'T00:00:00'), e = new Date((b || a) + 'T00:00:00');
+    for (; d <= e; d.setDate(d.getDate() + 1)) if (d.getDay() % 6) n++;
+    return n;
+  };
+  const showDays = () => { document.getElementById('lDays').textContent = leaveDays(document.getElementById('lKind').value, document.getElementById('lStart').value, document.getElementById('lEnd').value); };
+  ['lKind', 'lStart', 'lEnd'].forEach(id => document.getElementById(id).addEventListener('change', showDays));
+  showDays();
   document.getElementById('lStart').onchange = (e) => { const end = document.getElementById('lEnd'); if (end.value < e.target.value) end.value = e.target.value; };
   document.getElementById('leaveForm').onsubmit = async (e) => {
     e.preventDefault();
     const { error } = await sb.rpc('request_leave', { p_kind: document.getElementById('lKind').value, p_start: document.getElementById('lStart').value,
-      p_end: document.getElementById('lEnd').value, p_reason: document.getElementById('lReason').value, p_approver: apSel.value });
+      p_end: document.getElementById('lEnd').value, p_reason: document.getElementById('lReason').value, p_approver: line && line.fixed ? null : apSel.value });
     if (error) return toast(errMsg(error), true);
-    App.sendMail(e.target.querySelector('[type=submit]'), { label: `${App.honor(apSel.value)}께 전달` });
-    toast(`${App.honor(apSel.value)}께 승인 요청을 보냈습니다.`);
+    const to = line && line.fixed ? (line.first || line.final) : apSel.value;
+    App.sendMail(e.target.querySelector('[type=submit]'), { label: `${App.honor(to)}께 전달` });
+    toast(`${App.honor(to)}께 승인 요청을 보냈습니다.`);
     document.getElementById('lReason').value = '';
     loadLeaves();
   };
+  const stepNote = (r) => r.status === 'pending' && r.first_decided_at ? ' <span class="badge pending">1차 승인 · 최종 대기</span>' : '';
+  let leaves = [];
   async function loadLeaves() {
     const { data } = await sb.from('leave_requests').select('*').order('start_date', { ascending: false }).limit(300);
-    const all = data || [];
+    const all = leaves = data || [];
     const toMe = all.filter(r => r.status === 'pending' && (r.approver_id === me.id || (admin && r.user_id !== me.id)));
     document.getElementById('toApproveCard').hidden = !toMe.length;
     document.getElementById('toApproveCount').textContent = toMe.length ? `${toMe.length}건` : '';
     document.getElementById('leaveBadge').textContent = toMe.length ? `(${toMe.length})` : '';
     document.getElementById('toApprove').innerHTML = toMe.map(r => `<li data-id="${r.id}">
-      <span><b>${esc(nameOf(r.user_id))}</b> ${esc(r.kind)} · ${range(r)}${r.reason ? ` · <span class="muted">${esc(r.reason)}</span>` : ''}</span>
-      <span class="btn-row" style="margin:0"><button class="btn ok sm" data-act="approved">승인</button><button class="btn bad sm" data-act="rejected">반려</button></span></li>`).join('');
+      <span><b>${esc(nameOf(r.user_id))}</b> ${esc(r.kind)} · ${range(r)}${r.reason ? ` · <span class="muted">${esc(r.reason)}</span>` : ''}${stepNote(r)}</span>
+      <span class="btn-row" style="margin:0"><button class="btn ghost sm" data-act="print">신청서</button><button class="btn ok sm" data-act="approved">승인</button><button class="btn bad sm" data-act="rejected">반려</button></span></li>`).join('');
     const mine = all.filter(r => r.user_id === me.id);
     document.getElementById('myLeaves').innerHTML = mine.length ? mine.map(r => `<li data-id="${r.id}">
-      <span>${esc(r.kind)} · ${range(r)} ${STATUS[r.status]} <span class="muted">승인자 ${esc(nameOf(r.approver_id))}${r.comment ? ` · "${esc(r.comment)}"` : ''}</span></span>
-      ${r.status === 'pending' || (r.status === 'approved' && r.start_date > kst()) ? '<button class="btn ghost sm" data-act="cancelled">취소</button>' : ''}</li>`).join('')
+      <span>${esc(r.kind)} · ${range(r)} ${STATUS[r.status]} <span class="muted">${r.final_approver_id ? '결재선 ' + esc(lineText(r.first_approver_id || (r.approver_id !== r.final_approver_id ? r.approver_id : null), r.final_approver_id)) : '승인자 ' + esc(nameOf(r.approver_id))}${r.comment ? ` · "${esc(r.comment)}"` : ''}</span>${stepNote(r)}</span>
+      <span class="btn-row" style="margin:0"><button class="btn ghost sm" data-act="print">신청서</button>${r.status === 'pending' || (r.status === 'approved' && r.start_date > kst()) ? '<button class="btn ghost sm" data-act="cancelled">취소</button>' : ''}</span></li>`).join('')
       : '<li class="muted">신청 내역이 없습니다</li>';
     const up = all.filter(r => r.status === 'approved' && r.end_date >= kst()).sort((a, b) => a.start_date.localeCompare(b.start_date));
     document.getElementById('upcoming').innerHTML = up.length ? up.map(r => `<li><span>휴가 <b>${esc(nameOf(r.user_id))}</b> ${esc(r.kind)}</span><span class="when">${range(r)}</span></li>`).join('')
@@ -240,6 +274,7 @@
     const b = e.target.closest('button[data-act]');
     if (!b) return;
     const id = b.closest('li').dataset.id, act = b.dataset.act;
+    if (act === 'print') return printLeave(leaves.find(r => r.id === id));
     let comment = null;
     if (act === 'rejected') { comment = prompt('반려 사유를 적어 주세요'); if (comment === null) return; }
     if (act === 'cancelled' && !confirm('이 신청을 취소할까요?')) return;
@@ -249,6 +284,49 @@
     loadLeaves();
   };
   loadLeaves();
+
+  // 휴가신청서 인쇄: 회사 양식(결재란 담당·총괄사무장·변호사) 그대로, 결재한 사람과 날짜를 찍어 준다
+  function printLeave(r) {
+    if (!r) return;
+    const day = (v) => { const d = new Date(String(v).length === 10 ? v + 'T00:00:00' : v); return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`; };
+    const done = r.status === 'approved';
+    const first = r.first_approver_id, fin = r.final_approver_id || r.approver_id;
+    const stamp = (id, at) => id && at ? `<b>${esc(nameOf(id))}</b><small>${day(at)}</small>` : '';
+    const kinds = ['연차', '월차', '반차', '병가', '경조사', '공가', '여름휴가', '예비군', '기타'];
+    const mine = /반차/.test(r.kind) ? '반차' : r.kind === '경조' ? '경조사' : kinds.includes(r.kind) ? r.kind : '기타';
+    const tail = mine === '반차' ? `(${r.kind.slice(0, 2)})` : mine === '기타' && r.kind !== '기타' ? `(${esc(r.kind)})` : '';
+    const state = { pending: r.first_decided_at ? '1차 승인 · 최종 결재 대기' : '결재 대기', approved: '결재 완료', rejected: '반려', cancelled: '취소' }[r.status];
+    const w = window.open('', '_blank');
+    if (!w) return toast('팝업이 막혀 있습니다. 팝업을 허용해 주세요.', true);
+    w.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>휴가신청서 ${esc(nameOf(r.user_id))}</title><style>
+      @page { size: A4; margin: 22mm 20mm; } body { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; color: #000; }
+      h1 { text-align: center; font-size: 26pt; letter-spacing: 12px; margin: 0 0 14mm; }
+      table { border-collapse: collapse; } td, th { border: 1px solid #000; text-align: center; padding: 6px 8px; font-size: 11pt; }
+      .sign { margin-left: auto; } .sign th { width: 26mm; font-weight: normal; } .sign td { height: 22mm; } .sign small { display: block; font-size: 8pt; margin-top: 3px; }
+      .body { width: 100%; margin-top: 8mm; } .body th { width: 28mm; font-weight: normal; background: #f3f3f3; } .body td { height: 14mm; text-align: left; padding-left: 12px; }
+      .on { font-weight: bold; text-decoration: underline; } p { font-size: 11pt; } .c { text-align: center; } .r { text-align: right; } .note { font-size: 9.5pt; margin-top: 16mm; }
+      .state { text-align: center; font-size: 10pt; margin-top: 4mm; }
+    </style></head><body>
+      <h1>휴가신청서</h1>
+      <table class="sign"><tr><th rowspan="2" style="width:9mm">결<br>재</th><th>담당</th><th>총괄사무장</th><th>변호사</th></tr>
+        <tr><td>${stamp(first, r.first_decided_at)}</td><td>${done ? stamp(fin, r.decided_at) : ''}</td><td></td></tr></table>
+      <p>신청일자 : ${day(r.created_at)}</p>
+      <table class="body">
+        <tr><th>성명</th><td>${esc(nameOf(r.user_id))}</td></tr>
+        <tr><th>휴가기간</th><td>${day(r.start_date)} ~ ${day(r.end_date)}</td></tr>
+        <tr><th>일수</th><td>${leaveDays(r.kind, r.start_date, r.end_date)}</td></tr>
+        <tr><th>종류</th><td>${kinds.map(k => k === mine ? `<span class="on">${k}${tail}</span>` : k).join(' / ')}</td></tr>
+        ${r.reason ? `<tr><th>사유</th><td>${esc(r.reason)}</td></tr>` : ''}
+      </table>
+      <p class="c" style="margin-top:14mm">상기와 같이 휴가를 신청하오니 결재하여 주시기 바랍니다.</p>
+      <p class="c" style="margin-top:10mm">${day(r.created_at)}</p>
+      <p class="r" style="margin-top:8mm">성명 : &nbsp; ${esc(nameOf(r.user_id))} &nbsp; (인)</p>
+      <p class="state">[ ${state} · 인트라넷 전자결재 ]</p>
+      <p class="note">* 1개월내 최초 신청은 연차(반차)를 우선적으로 사용해야함.</p>
+    </body></html>`);
+    w.document.close();
+    setTimeout(() => { try { w.focus(); w.print(); } catch (_) {} }, 300);
+  }
 
   // ===== 예약 =====
   let resources = [];
