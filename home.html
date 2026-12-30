@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=9.7.3">
+<link rel="stylesheet" href="style.css?v=9.8.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=9.7.3"></script>
-<script src="app.js?v=9.7.3"></script>
-<script src="xmas.js?v=9.7.3"></script>
+<script src="config.js?v=9.8.0"></script>
+<script src="app.js?v=9.8.0"></script>
+<script src="xmas.js?v=9.8.0"></script>
 </head>
 <body>
 <main class="container">
@@ -29,22 +29,12 @@
         <p class="muted" id="today"></p>
       </div>
     </div>
-    <div class="quick">
-      <button class="btn sm clock-quick" id="clockQuick" hidden></button>
-      <a class="btn ghost sm" href="my.html">내 사무실</a>
-      <a class="btn sm" href="upload.html">＋ 문서</a>
-      <a class="btn ghost sm" href="tasks.html?new=1">＋ 업무 지시</a>
-      <a class="btn ghost sm" href="calendar.html?new=1">＋ 일정</a>
-      <a class="btn ghost sm" href="consults.html?new=1">＋ 상담</a>
-      <a class="btn ghost sm" href="letters.html?new=1">＋ 공문</a>
-    </div>
+    <button class="btn sm clock-quick" id="clockQuick" hidden></button>
   </div>
 
   <!-- AI 도우미: 홈에서 바로 묻기 -->
-  <!-- 바로가기: 메뉴 안쪽 탭에 있는 기능을 홈에서 한 번에 연다 -->
-  <nav class="quick" id="quick" aria-label="바로가기">
-    <a href="office.html">출퇴근</a><a href="office.html#leave">휴가 신청</a><a href="office.html#forms">결재 양식</a><a href="office.html#book">회의실·차량</a><a href="letters.html">공문대장</a><a href="library.html">자료실</a>
-  </nav>
+  <!-- 바로가기 격자: 자주 쓰는 기능을 아이콘으로 모았다. 목록은 아래 스크립트의 APPS 에서 고친다 -->
+  <nav class="apps" id="quick" aria-label="바로가기"></nav>
 
   <form class="card home-ai" id="homeAi" action="ai.html" method="get">
     <div class="home-ai-holo" id="homeAiHolo" hidden></div>
@@ -85,6 +75,12 @@
     </div>
   </section>
 
+  <!-- 행정·공공 서비스: 밖의 사이트를 새 창으로 연다. 목록은 아래 스크립트의 GOV 에서 고친다 -->
+  <section class="card gov-card" id="gov">
+    <h2>행정·공공 서비스 <span class="count">새 창으로 열림</span></h2>
+    <div class="gov-list" id="govList"></div>
+  </section>
+
   <!-- 한눈에 보기: 숫자 타일 + 그래프 -->
   <section class="kpis" id="kpis">
     <a class="kpi" href="index.html?tab=myturn"><span class="kpi-label">내 컨펌 대기</span><b class="kpi-num" id="kTurn">–</b><span class="kpi-sub" id="kTurnSub">&nbsp;</span></a>
@@ -92,13 +88,6 @@
     <a class="kpi" href="tasks.html"><span class="kpi-label">내 할 일</span><b class="kpi-num" id="kTask">–</b><span class="kpi-sub" id="kTaskSub">&nbsp;</span></a>
     <a class="kpi" href="index.html"><span class="kpi-label">최근 14일 새 문서</span><b class="kpi-num" id="kDocs">–</b><span class="kpi-sub"><svg class="spark" id="kSpark" viewBox="0 0 140 28" preserveAspectRatio="none"></svg></span></a>
   </section>
-  <div class="dash-grid">
-    <section class="card viz" id="vizStatus"><h2>문서 상태 <span class="count">최근 30일</span></h2><div class="donut-wrap" id="donut"><span class="skel" style="width:60%"></span></div></section>
-    <section class="card viz" id="vizTasks"><h2>담당자별 업무</h2><div id="taskBars"><span class="skel" style="width:80%"></span></div></section>
-    <section class="card viz" id="vizTrend"><h2>문서 등록 추이 <span class="count">최근 14일</span></h2><div id="trend"><span class="skel"></span></div>
-      <div class="online" id="online" hidden><span class="muted">지금 접속 중</span><span class="online-avs" id="onlineAvs"></span></div></section>
-  </div>
-
   <div class="home-grid">
     <section class="card"><h2>내 컨펌 대기 <span class="count" id="cTurn"></span></h2><ul class="home-list" id="turn"></ul>
       <a class="more" href="index.html?tab=myturn">문서함에서 보기 →</a> <a class="more" href="index.html?tab=history">컨펌 기록 →</a></section>
@@ -122,11 +111,40 @@
       <ul class="home-list" id="unpaidList" style="margin-top:10px"></ul>
       <a class="more" href="cases.html">사건별로 보기 →</a></section>
   </div>
+  <div class="dash-grid">
+    <section class="card viz" id="vizStatus"><h2>문서 상태 <span class="count">최근 30일</span></h2><div class="donut-wrap" id="donut"><span class="skel" style="width:60%"></span></div></section>
+    <section class="card viz" id="vizTasks"><h2>담당자별 업무</h2><div id="taskBars"><span class="skel" style="width:80%"></span></div></section>
+    <section class="card viz" id="vizTrend"><h2>문서 등록 추이 <span class="count">최근 14일</span></h2><div id="trend"><span class="skel"></span></div>
+      <div class="online" id="online" hidden><span class="muted">지금 접속 중</span><span class="online-avs" id="onlineAvs"></span></div></section>
+  </div>
+
 </main>
 <script>
 (async () => {
   const { sb, esc, fmtDate, statusBadge, fileIcon } = App;
   const me = await App.requireAuth();
+  // ───────────── 조절판: 홈 바로가기 ─────────────
+  // [주소, 아이콘, 이름]. 아이콘은 app.js 의 메뉴 아이콘 이름이거나 아래 EXTRA_ICONS 의 이름
+  const APPS = [
+    ['upload.html', '📄', '문서 올리기'], ['tasks.html?new=1', '📌', '업무 지시'], ['calendar.html?new=1', '📅', '일정 등록'], ['consults.html?new=1', '📞', '상담 등록'],
+    ['letters.html?new=1', '공문', '공문 작성'], ['office.html#leave', 'leave', '휴가 신청'], ['office.html#forms', '✍️', '결재 양식'], ['office.html#book', 'room', '회의실·차량'],
+    ['my.html', '내방', '내 사무실'], ['library.html', '📁', '자료실'], ['cases.html', '⚖️', '사건'], ['notices.html', '📢', '공지'],
+  ];
+  const EXTRA_ICONS = {
+    leave: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',
+    room: '<path d="M5 21V4a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v17"/><path d="M3 21h18"/><path d="M12.5 12h.01"/>',
+  };
+  // [주소, 이름, 설명]. 밖의 사이트라 주소가 바뀌면 여기만 고치면 된다
+  const GOV = [
+    ['https://www.iros.go.kr/', '인터넷등기소', '등기부 열람·발급'], ['https://www.gov.kr/', '정부24', '건축물대장·민원'], ['https://www.hometax.go.kr/', '홈택스', '국세'], ['https://www.wetax.go.kr/', '위택스', '취득세·지방세'],
+    ['https://ecfs.scourt.go.kr/', '전자소송', '소송 서류 제출'], ['https://www.scourt.go.kr/', '대법원', '나의 사건검색'], ['https://www.law.go.kr/', '국가법령정보', '법령·판례'], ['https://www.courtauction.go.kr/', '법원경매정보', '경매 사건'],
+    ['https://www.eum.go.kr/', '토지이음', '토지이용계획'], ['https://www.eais.go.kr/', '세움터', '건축 인허가'], ['https://rt.molit.go.kr/', '실거래가', '국토부 공개시스템'], ['https://www.realtyprice.kr/', '공시가격', '부동산 공시가격'],
+    ['https://www.applyhome.co.kr/', '청약홈', '분양·청약'], ['https://cleanup.seoul.go.kr/', '정비사업 정보몽땅', '서울 재건축·재개발'], ['https://www.onbid.co.kr/', '온비드', '공매'],
+  ];
+  // ─────────────────────────────────────────────
+  const tileIcon = (k) => EXTRA_ICONS[k] ? `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${EXTRA_ICONS[k]}</svg>` : App.navIcon(k);
+  document.getElementById('quick').innerHTML = APPS.map(([h, i, l]) => `<a href="${h}"><i>${tileIcon(i)}</i><span>${esc(l)}</span></a>`).join('');
+  document.getElementById('govList').innerHTML = GOV.map(([h, n, d]) => `<a href="${h}" target="_blank" rel="noopener noreferrer" title="${esc(d)}"><b>${esc(n)}</b><small>${esc(d)}</small></a>`).join('');
   // 아침 뉴스 브리핑: 가장 최근 것 하나를 분야별로 보여 준다
   (async () => {
     const { data, error } = await sb.from('news_briefs').select('*').order('day', { ascending: false }).limit(1);
@@ -169,7 +187,7 @@
     q.addEventListener('input', () => setMood(q.value.trim() ? 'think' : 'idle'));
     document.getElementById('homeAi').addEventListener('submit', () => { if (q.value.trim()) setMood('done'); });
     // 3D 홀로그램 얼굴: 띄우는 데 성공하면 그림 캐릭터 대신 보여 준다 (실패하면 그림 캐릭터 그대로)
-    App.loadScript('face3d.js?v=9.7.3').then(async () => {
+    App.loadScript('face3d.js?v=9.8.0').then(async () => {
       const box = document.getElementById('homeAiHolo');
       box.hidden = false;
       holo = await window.Face3D.mount(box);
