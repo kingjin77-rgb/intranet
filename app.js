@@ -6,7 +6,7 @@
   const sb = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
 
   // 배포할 때마다 version.json 과 함께 올린다. 다르면 "새 버전" 안내를 띄운다.
-  const APP_VERSION = '9.7.0';
+  const APP_VERSION = '9.7.1';
 
   const STATUS_LABEL = { pending: '컨펌중', approved: '컨펌완료', rejected: '반려', none: '공유' };
 
@@ -1791,18 +1791,5 @@
     (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
   }
 
-  /** 테스트용 도장 그림(SVG): 이름으로 둥근 인장을 그린다. 실제 인감이 아니며 결재 표시용이다.
-   *  글자는 인장 관례대로 오른쪽 줄에서 왼쪽 줄로, 위에서 아래로 놓는다(세 글자 이름은 끝에 '인'을 붙여 네 칸) */
-  function stampSvg(name, size = 56) {
-    const ch = [...String(name || '').replace(/\s/g, '')].slice(0, 4);
-    if (!ch.length) return '';
-    if (ch.length === 3) ch.push('인'); else if (ch.length === 1) ch.push('인');
-    const e = (c) => c.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-    const pos = ch.length === 2 ? [[50, 40], [50, 74]] : [[66, 42], [66, 74], [34, 42], [34, 74]];
-    const fs = ch.length === 2 ? 30 : 27;
-    const tilt = (ch.join('').charCodeAt(0) % 9) - 4;          // 이름마다 조금씩 다르게 기울인다
-    return `<svg class="stamp" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="${size}" height="${size}" role="img" aria-label="${e(String(name))} 도장(테스트용)"><g transform="rotate(${tilt} 50 50)" fill="none" stroke="#c8102e"><circle cx="50" cy="50" r="45" stroke-width="5"/><circle cx="50" cy="50" r="38.5" stroke-width="1.2"/>${ch.map((c, i) => `<text x="${pos[i][0]}" y="${pos[i][1]}" text-anchor="middle" font-family="'Batang','Nanum Myeongjo','Noto Serif KR',serif" font-size="${fs}" font-weight="700" fill="#c8102e" stroke="none">${e(c)}</text>`).join('')}</g></svg>`;
-  }
-
-  window.App = { stampSvg, aiAsk, aiFace, fileText, indexFile, navIcon, accessBadge, tipBars, browserKind, loadTeams, teamName, teamBadge, teamChoices, visPicker, me: () => myProfile, unlockChat, isHtml, loadHtmlText, htmlFrame, openInbox: () => myProfile && openInbox(myProfile), alertState, hasV64, openProfile: () => myProfile && openProfileDialog(myProfile), honor, avatar, avColor, people, remember, signAvatars, sendMail, setTheme, hasV6, V6_NOTICE_TEXT, saveFile, dueBadge, hasV5, V5_NOTICE, logActivity, attachMention, hasV4, V4_NOTICE, refreshChatBadge: () => refreshChat(), snapshotFile, uploadFile, sb, cfg, configured, esc, fmtDate, fmtSize, statusBadge, toast, errMsg, copyText, pageUrl, requireAuth, loadMembers, loadScript, fileIcon, setBadge, hasV2, V2_NOTICE, hasV3, V3_NOTICE, TASK_STATUS, CONSULT_STATUS, ymdLocal, ddayDate, loadCases, EVENT_KIND, fmtWon, dday, openPasswordDialog, STATUS_LABEL };
+  window.App = { aiAsk, aiFace, fileText, indexFile, navIcon, accessBadge, tipBars, browserKind, loadTeams, teamName, teamBadge, teamChoices, visPicker, me: () => myProfile, unlockChat, isHtml, loadHtmlText, htmlFrame, openInbox: () => myProfile && openInbox(myProfile), alertState, hasV64, openProfile: () => myProfile && openProfileDialog(myProfile), honor, avatar, avColor, people, remember, signAvatars, sendMail, setTheme, hasV6, V6_NOTICE_TEXT, saveFile, dueBadge, hasV5, V5_NOTICE, logActivity, attachMention, hasV4, V4_NOTICE, refreshChatBadge: () => refreshChat(), snapshotFile, uploadFile, sb, cfg, configured, esc, fmtDate, fmtSize, statusBadge, toast, errMsg, copyText, pageUrl, requireAuth, loadMembers, loadScript, fileIcon, setBadge, hasV2, V2_NOTICE, hasV3, V3_NOTICE, TASK_STATUS, CONSULT_STATUS, ymdLocal, ddayDate, loadCases, EVENT_KIND, fmtWon, dday, openPasswordDialog, STATUS_LABEL };
 })();
