@@ -22,9 +22,14 @@
       { k: 'subject', label: '제목', type: 'text', req: true }, { k: 'body', label: '내용', type: 'area', req: true }],
       title: (d) => d.subject || '일반 기안' },
   };
+  /** 무작위 파일 이름 (randomUUID 가 없는 브라우저에서는 난수로 같은 모양을 만든다) */
+  const uuid = () => crypto.randomUUID ? crypto.randomUUID()
+    : [...crypto.getRandomValues(new Uint8Array(16))].map((b, i) => (i === 6 ? (b & 15) | 64 : i === 8 ? (b & 63) | 128 : b).toString(16).padStart(2, '0')).join('').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
   const won = (n) => (Number(n) || 0).toLocaleString('ko-KR');
   const total = (d) => (d.items || []).reduce((s, r) => s + (Number(r.amt) || 0), 0);
   const STATE = { pending: '대기', approved: '승인', rejected: '반려', cancelled: '취소' };
+  /** 첨부(영수증 등): 한 문서에 올릴 수 있는 개수 · 파일 하나의 최대 크기 · 받는 형식 */
+  const FILE_MAX = 10, FILE_MAX_BYTES = 10 * 1024 * 1024, FILE_EXT = ['jpg', 'jpeg', 'png', 'webp', 'heic', 'pdf'];
 
   async function init({ sb, me, people, admin, esc, toast, errMsg }) {
     const pane = document.querySelector('[data-pane="forms"]'), tab = document.querySelector('.tab[data-tab="forms"]');
@@ -32,6 +37,9 @@
     const first = await sb.from('form_requests').select('*').order('created_at', { ascending: false }).limit(200);
     if (first.error) return false;                               // DB 업데이트 전
     tab.hidden = false;
+    // 첨부 기능(025)이 DB 에 들어와 있는지: 없으면 첨부 칸을 숨긴다
+    const canFiles = !(await sb.from('form_requests').select('id, files').limit(1)).error;
+    document.getElementById('fFilesBox').hidden = !canFiles;
     let list = first.data || [], line = null;
     const $ = (id) => document.getElementById(id);
     const nameOf = (id) => (people[id] && people[id].name) || '(퇴사자)';
@@ -74,6 +82,8 @@
       return { d };
     }
     sel.onchange = draw; draw();
+    $('fFiles').onchange = () => { const n = $('fFiles').files.length; $('fFilesNote').textContent = n ? `${n}개 선택` : ''; };
+    const clip = (r) => r.files && r.files.length ? ` <span class="muted">📎${r.files.length}</span>` : '';
     $('fFields').addEventListener('click', (e) => {
       const a = e.target.closest('[data-add]'); if (a) { const box = $(a.dataset.add); if (box.children.length < 30) box.insertAdjacentHTML('beforeend', rowHtml()); return; }
       const d = e.target.closest('[data-del]'); if (d) { const box = d.closest('.form-rows'); if (box.children.length > 1) d.closest('.form-row').remove(); sum(); }
@@ -86,10 +96,30 @@
       const r = read(); if (r.err) return toast(r.err, true);
       const fixed = line && line.fixed;
       if (!fixed && !ap.value) return toast('결재자를 골라 주세요.', true);
+      const picked = canFiles ? [...$('fFiles').files] : [];
+      if (picked.length > FILE_MAX) return toast(`첨부는 ${FILE_MAX}개까지 올릴 수 있습니다.`, true);
+      for (const f of picked) {
+        const ext = (f.name.match(/\.([A-Za-z0-9]{1,5})$/) || [, ''])[1].toLowerCase();
+        if (!FILE_EXT.includes(ext)) return toast(`${f.name}: 사진(jpg·png)이나 PDF 만 올릴 수 있습니다.`, true);
+        if (f.size > FILE_MAX_BYTES) return toast(`${f.name}: 10MB 이하 파일만 올릴 수 있습니다.`, true);
+      }
       const btn = e.target.querySelector('[type=submit]'); btn.disabled = true;
-      const { error } = await sb.rpc('request_form', { p_form: sel.value, p_title: FORMS[sel.value].title(r.d).slice(0, 120), p_data: r.d, p_approver: fixed ? null : ap.value });
+      // 첨부를 먼저 올리고, 문서 올리기가 실패하면 올린 파일을 치운다
+      const files = [];
+      const cleanup = () => { if (files.length) Promise.resolve().then(() => sb.storage.from('docs').remove(files.map(f => f.path))).catch(() => {}); };
+      for (const f of picked) {
+        const ext = f.name.match(/\.([A-Za-z0-9]{1,5})$/)[1].toLowerCase();
+        const path = `${me.id}/forms/${uuid()}.${ext}`;
+        const up = await sb.storage.from('docs').upload(path, f, { contentType: f.type || undefined });
+        if (up.error) { btn.disabled = false; cleanup(); return toast(`${f.name} 올리기 실패: ${errMsg(up.error)}`, true); }
+        files.push({ path, name: f.name.slice(0, 200), size: f.size, type: f.type || '' });
+      }
+      const args = { p_form: sel.value, p_title: FORMS[sel.value].title(r.d).slice(0, 120), p_data: r.d, p_approver: fixed ? null : ap.value };
+      if (canFiles) args.p_files = files;
+      const { error } = await sb.rpc('request_form', args);
       btn.disabled = false;
-      if (error) return toast(errMsg(error), true);
+      if (error) { cleanup(); return toast(errMsg(error), true); }
+      if (canFiles) { $('fFiles').value = ''; $('fFilesNote').textContent = ''; }
       toast(`${who(fixed ? (line.first || line.final) : ap.value)} 님께 결재를 올렸습니다.`);
       draw(); load();
     };
@@ -100,10 +130,10 @@
       const toMe = list.filter(r => r.status === 'pending' && r.user_id !== me.id && (r.approver_id === me.id || admin));
       $('formBadge').textContent = toMe.length ? `(${toMe.length})` : '';
       $('formToMeCard').hidden = !toMe.length;
-      $('formToMe').innerHTML = toMe.map(r => `<li data-id="${r.id}"><span><b>${esc(nameOf(r.user_id))}</b> ${esc(FORMS[r.form] ? FORMS[r.form].name : r.form)} · ${esc(r.title)}${step(r)}</span>
+      $('formToMe').innerHTML = toMe.map(r => `<li data-id="${r.id}"><span><b>${esc(nameOf(r.user_id))}</b> ${esc(FORMS[r.form] ? FORMS[r.form].name : r.form)} · ${esc(r.title)}${clip(r)}${step(r)}</span>
         <span class="btn-row" style="margin:0"><button class="btn ghost sm" data-act="view">보기</button><button class="btn ok sm" data-act="approved">승인</button><button class="btn danger sm" data-act="rejected">반려</button></span></li>`).join('');
       const mine = list.filter(r => r.user_id === me.id);
-      $('formMine').innerHTML = mine.length ? mine.map(r => `<li data-id="${r.id}"><span>${esc(r.title)} <span class="badge ${r.status === 'cancelled' ? 'none' : r.status}">${STATE[r.status]}</span>${step(r)}
+      $('formMine').innerHTML = mine.length ? mine.map(r => `<li data-id="${r.id}"><span>${esc(r.title)}${clip(r)} <span class="badge ${r.status === 'cancelled' ? 'none' : r.status}">${STATE[r.status]}</span>${step(r)}
         <span class="muted">${dt(r.created_at)} · ${r.final_approver_id ? '결재선 ' + esc(lineText(r.first_approver_id || (r.approver_id !== r.final_approver_id ? r.approver_id : null), r.final_approver_id)) : '결재자 ' + esc(nameOf(r.approver_id))}${r.comment ? ` · "${esc(r.comment)}"` : ''}</span></span>
         <span class="btn-row" style="margin:0"><button class="btn ghost sm" data-act="view">보기</button>${r.status === 'pending' ? '<button class="btn ghost sm" data-act="cancelled">취소</button>' : ''}</span></li>`).join('')
         : '<li class="muted">올린 문서가 없습니다</li>';
@@ -126,7 +156,17 @@
     });
 
     // 문서 보기·인쇄: 결재란이 있는 한 장
-    function print(r) {
+    async function print(r) {
+      // 첨부는 1시간짜리 주소를 받아 문서 아래에 붙인다(사진은 그대로 보이고 PDF 는 링크)
+      const w = window.open('', '_blank');
+      if (!w) return toast('팝업이 막혀 있습니다. 팝업을 허용해 주세요.', true);
+      w.document.write('<p style="font-family:sans-serif">불러오는 중…</p>');
+      const atts = [];
+      for (const f of (r.files || [])) {
+        const { data } = await sb.storage.from('docs').createSignedUrl(f.path, 3600);
+        atts.push({ ...f, url: data && data.signedUrl });
+      }
+      const isImg = (f) => /^image\/(jpeg|png|webp)$/.test(f.type) || /\.(jpe?g|png|webp)$/i.test(f.name);
       const f = FORMS[r.form] || { name: r.form, fields: [] }, d = r.data || {};
       const day = (v) => { const x = new Date(String(v).length === 10 ? v + 'T00:00:00' : v); return `${x.getFullYear()}년 ${x.getMonth() + 1}월 ${x.getDate()}일`; };
       const stamp = (id, at) => id && at ? `<b>${esc(nameOf(id))}</b><small>${day(at)}</small>` : '';
@@ -137,9 +177,9 @@
         if (x.type === 'date') return v ? day(v) : '';
         return esc(v || '').replace(/\n/g, '<br>'); };
       const state = { pending: r.first_decided_at ? '1차 승인 · 최종 결재 대기' : '결재 대기', approved: '결재 완료', rejected: '반려' + (r.comment ? ` (${esc(r.comment)})` : ''), cancelled: '취소' }[r.status];
-      const w = window.open('', '_blank');
-      if (!w) return toast('팝업이 막혀 있습니다. 팝업을 허용해 주세요.', true);
+      w.document.open();
       w.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(f.name)} ${esc(nameOf(r.user_id))}</title><style>
+        .att { margin-top: 10mm; page-break-before: always; } .att h2 { font-size: 13pt; } .att img { max-width: 100%; max-height: 240mm; display: block; margin: 4mm 0 8mm; border: 1px solid #999; } .att li { font-size: 11pt; margin: 2mm 0; }
         @page { size: A4; margin: 22mm 20mm; } body { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; color: #000; }
         h1 { text-align: center; font-size: 24pt; letter-spacing: 10px; margin: 0 0 12mm; }
         table { border-collapse: collapse; } td, th { border: 1px solid #000; padding: 6px 8px; font-size: 11pt; }
@@ -158,6 +198,8 @@
         <p class="r" style="margin-top:8mm">기안자 : &nbsp; ${esc(nameOf(r.user_id))} &nbsp; (인)</p>
         <p class="c" style="font-size:10pt">[ ${state} · 인트라넷 전자결재 ]</p>
         <p class="no-print"><button onclick="window.print()">인쇄</button></p>
+        ${atts.length ? `<div class="att"><h2>첨부 ${atts.length}건</h2><ul>${atts.map(a => `<li>${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.name)}</a>` : esc(a.name) + ' (열 수 없음)'}</li>`).join('')}</ul>
+          ${atts.filter(a => a.url && isImg(a)).map(a => `<img src="${esc(a.url)}" alt="${esc(a.name)}">`).join('')}</div>` : ''}
       </body></html>`);
       w.document.close();
     }

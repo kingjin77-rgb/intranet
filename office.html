@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=9.6.0">
+<link rel="stylesheet" href="style.css?v=9.6.1">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=9.6.0"></script>
-<script src="app.js?v=9.6.0"></script>
-<script src="xmas.js?v=9.6.0"></script>
+<script src="config.js?v=9.6.1"></script>
+<script src="app.js?v=9.6.1"></script>
+<script src="xmas.js?v=9.6.1"></script>
 </head>
 <body>
 <main class="container">
@@ -101,6 +101,8 @@
         <div id="fApproverBox"><label for="fApprover">결재자</label><select id="fApprover"></select></div>
       </div>
       <div class="grid2 form-fields" id="fFields"></div>
+      <div id="fFilesBox" hidden style="margin-top:10px"><label for="fFiles">첨부 (영수증 등 · 사진이나 PDF · 10개, 파일당 10MB 까지)</label>
+        <input type="file" id="fFiles" multiple accept="image/jpeg,image/png,image/webp,image/heic,application/pdf,.jpg,.jpeg,.png,.webp,.heic,.pdf"> <span class="muted" id="fFilesNote"></span></div>
       <div class="btn-row"><button class="btn" type="submit">결재 올리기</button></div>
     </form>
     <div class="card" id="formToMeCard" hidden>
@@ -174,7 +176,7 @@
   tabs.onclick = (e) => { const b = e.target.closest('.tab'); if (b) show(b.dataset.tab); };
   if (['leave', 'book'].includes(location.hash.slice(1))) show(location.hash.slice(1));
   // 결재 양식: 따로 불러온다. DB 업데이트 전이면 탭이 숨겨진 채로 남는다
-  App.loadScript('forms.js?v=9.6.0').then(() => window.JLForms.init({ sb, me, people, admin, esc, toast, errMsg }))
+  App.loadScript('forms.js?v=9.6.1').then(() => window.JLForms.init({ sb, me, people, admin, esc, toast, errMsg }))
     .then((ok) => { if (ok && location.hash === '#forms') show('forms'); }).catch(() => {});
 
   // ===== 출퇴근 =====
