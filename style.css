@@ -1546,11 +1546,12 @@ table.ltr td.empty { text-align: center; padding: 32px 12px; color: var(--text-m
    ===================================================================== */
 :root {
   --fs: 1;                 /* 기본 글자 배율 (내 정보 → 글자 크기: 보통 1 · 크게 1.2 · 아주 크게 1.4) */
-  --primary: #16335f; --primary-light: #24508f; --accent: #8a6a12; --gold: #b08d2e; --gold-soft: #f6efda; --navy: #0b1a33;
-  --bg: #eef1f5; --surface: #ffffff; --surface-2: #f6f8fb; --soft: #e9eef6; --chip: #edf0f4;
-  --text: #0f172a; --text-2: #334155; --text-muted: #5b6676; --border: #d9dfe8; --border-strong: #c3ccd9;
+  /* 2027 새 색: 차콜 블랙 + 금색 (v9.9). 남색으로 되돌리려면 --primary #16335f, --primary-light #24508f, --navy #0b1a33 */
+  --primary: #22262c; --primary-light: #3d434c; --accent: #8a6a12; --gold: #b8932f; --gold-soft: #f6efda; --navy: #14161a;
+  --bg: #f0f1f3; --surface: #ffffff; --surface-2: #f6f6f7; --soft: #eceef1; --chip: #eeeff1;
+  --text: #121417; --text-2: #3a3f47; --text-muted: #5f6570; --border: #dcdfe4; --border-strong: #c5c9d0;
   --shadow: none; --radius: 4px; --side-w: 228px;
-  --viz-1: #24508f; --viz-2: #7b93b8; --viz-ok: #2f7d5b; --viz-warn: #b08d2e; --viz-bad: #c92a2a; --viz-neutral: #c3ccd9;
+  --viz-1: #3d434c; --viz-2: #a4a9b1; --viz-ok: #2f7d5b; --viz-warn: #b08d2e; --viz-bad: #c92a2a; --viz-neutral: #c3ccd9;
 }
 :root[data-theme="dark"] { --chip: #252b36; --shadow: none; --gold-soft: #2e2817; --navy: #0a1426;
   --primary: #7fa6e8; --primary-light: #9bbaf0; --accent: #e0bd5c; --gold: #d4b25a;
