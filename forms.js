@@ -169,8 +169,7 @@
       const isImg = (f) => /^image\/(jpeg|png|webp)$/.test(f.type) || /\.(jpe?g|png|webp)$/i.test(f.name);
       const f = FORMS[r.form] || { name: r.form, fields: [] }, d = r.data || {};
       const day = (v) => { const x = new Date(String(v).length === 10 ? v + 'T00:00:00' : v); return `${x.getFullYear()}년 ${x.getMonth() + 1}월 ${x.getDate()}일`; };
-      const seal = (n, z) => (window.App && App.stampSvg ? App.stampSvg(n, z) : '');
-      const stamp = (id, at) => id && at ? `${seal(nameOf(id)) || `<b>${esc(nameOf(id))}</b>`}<small>${esc(nameOf(id))} · ${day(at)}</small>` : '';
+      const stamp = (id, at) => id && at ? `<b>${esc(nameOf(id))}</b><small>${day(at)}</small>` : '';
       const fin = r.final_approver_id || r.approver_id;
       const val = (x) => { const v = d[x.k];
         if (x.type === 'rows') return `<table class="in"><tr><th>내역</th><th style="width:34mm">금액(원)</th></tr>${(v || []).map(i => `<tr><td>${esc(i.what)}</td><td class="n">${won(i.amt)}</td></tr>`).join('')}<tr><th>합계</th><td class="n"><b>${won(total(d))}</b></td></tr></table>`;
@@ -184,7 +183,7 @@
         @page { size: A4; margin: 22mm 20mm; } body { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; color: #000; }
         h1 { text-align: center; font-size: 24pt; letter-spacing: 10px; margin: 0 0 12mm; }
         table { border-collapse: collapse; } td, th { border: 1px solid #000; padding: 6px 8px; font-size: 11pt; }
-        .sign { margin-left: auto; } .sign th { width: 26mm; font-weight: normal; text-align: center; } .sign td { height: 24mm; text-align: center; } .stamp { vertical-align: middle; } .sign small { display: block; font-size: 8pt; margin-top: 3px; }
+        .sign { margin-left: auto; } .sign th { width: 26mm; font-weight: normal; text-align: center; } .sign td { height: 22mm; text-align: center; } .sign small { display: block; font-size: 8pt; margin-top: 3px; }
         .body { width: 100%; margin-top: 8mm; } .body > tbody > tr > th { width: 30mm; font-weight: normal; background: #f3f3f3; text-align: center; } .body > tbody > tr > td { min-height: 12mm; }
         .in { width: 100%; } .in th { background: #f8f8f8; font-weight: normal; text-align: center; } .n { text-align: right; }
         p { font-size: 11pt; } .c { text-align: center; } .r { text-align: right; } .no-print { text-align: center; margin-top: 10mm; } @media print { .no-print { display: none; } }
@@ -196,8 +195,8 @@
         <table class="body"><tbody><tr><th>기안자</th><td>${esc(who(r.user_id) || nameOf(r.user_id))}</td></tr>
           ${f.fields.map(x => `<tr><th>${x.label}</th><td>${val(x)}</td></tr>`).join('')}</tbody></table>
         <p class="c" style="margin-top:12mm">위와 같이 결재를 올립니다.</p>
-        <p class="r" style="margin-top:8mm">기안자 : &nbsp; ${esc(nameOf(r.user_id))} &nbsp; ${seal(nameOf(r.user_id), 44) || '(인)'}</p>
-        <p class="c" style="font-size:10pt">[ ${state} · 인트라넷 전자결재 · 도장은 테스트용 그림입니다 ]</p>
+        <p class="r" style="margin-top:8mm">기안자 : &nbsp; ${esc(nameOf(r.user_id))} &nbsp; (인)</p>
+        <p class="c" style="font-size:10pt">[ ${state} · 인트라넷 전자결재 ]</p>
         <p class="no-print"><button onclick="window.print()">인쇄</button></p>
         ${atts.length ? `<div class="att"><h2>첨부 ${atts.length}건</h2><ul>${atts.map(a => `<li>${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.name)}</a>` : esc(a.name) + ' (열 수 없음)'}</li>`).join('')}</ul>
           ${atts.filter(a => a.url && isImg(a)).map(a => `<img src="${esc(a.url)}" alt="${esc(a.name)}">`).join('')}</div>` : ''}

@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=9.7.0">
+<link rel="stylesheet" href="style.css?v=9.7.1">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=9.7.0"></script>
-<script src="app.js?v=9.7.0"></script>
-<script src="xmas.js?v=9.7.0"></script>
+<script src="config.js?v=9.7.1"></script>
+<script src="app.js?v=9.7.1"></script>
+<script src="xmas.js?v=9.7.1"></script>
 </head>
 <body>
 <main class="container">
@@ -176,7 +176,7 @@
   tabs.onclick = (e) => { const b = e.target.closest('.tab'); if (b) show(b.dataset.tab); };
   if (['leave', 'book'].includes(location.hash.slice(1))) show(location.hash.slice(1));
   // 결재 양식: 따로 불러온다. DB 업데이트 전이면 탭이 숨겨진 채로 남는다
-  App.loadScript('forms.js?v=9.7.0').then(() => window.JLForms.init({ sb, me, people, admin, esc, toast, errMsg }))
+  App.loadScript('forms.js?v=9.7.1').then(() => window.JLForms.init({ sb, me, people, admin, esc, toast, errMsg }))
     .then((ok) => { if (ok && location.hash === '#forms') show('forms'); }).catch(() => {});
 
   // ===== 출퇴근 =====
@@ -406,7 +406,7 @@
     const day = (v) => { const d = new Date(String(v).length === 10 ? v + 'T00:00:00' : v); return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`; };
     const done = r.status === 'approved';
     const first = r.first_approver_id, fin = r.final_approver_id || r.approver_id;
-    const stamp = (id, at) => id && at ? `${App.stampSvg(nameOf(id))}<small>${esc(nameOf(id))} · ${day(at)}</small>` : '';
+    const stamp = (id, at) => id && at ? `<b>${esc(nameOf(id))}</b><small>${day(at)}</small>` : '';
     const kinds = ['연차', '월차', '반차', '병가', '경조사', '공가', '여름휴가', '예비군', '기타'];
     const mine = /반차/.test(r.kind) ? '반차' : r.kind === '경조' ? '경조사' : kinds.includes(r.kind) ? r.kind : '기타';
     const tail = mine === '반차' ? `(${r.kind.slice(0, 2)})` : mine === '기타' && r.kind !== '기타' ? `(${esc(r.kind)})` : '';
@@ -417,7 +417,7 @@
       @page { size: A4; margin: 22mm 20mm; } body { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; color: #000; }
       h1 { text-align: center; font-size: 26pt; letter-spacing: 12px; margin: 0 0 14mm; }
       table { border-collapse: collapse; } td, th { border: 1px solid #000; text-align: center; padding: 6px 8px; font-size: 11pt; }
-      .sign { margin-left: auto; } .sign th { width: 26mm; font-weight: normal; } .sign td { height: 24mm; } .stamp { vertical-align: middle; } .sig .stamp { margin-left: 2px; } .sign small { display: block; font-size: 8pt; margin-top: 3px; }
+      .sign { margin-left: auto; } .sign th { width: 26mm; font-weight: normal; } .sign td { height: 22mm; } .sign small { display: block; font-size: 8pt; margin-top: 3px; }
       .body { width: 100%; margin-top: 8mm; } .body th { width: 28mm; font-weight: normal; background: #f3f3f3; } .body td { height: 14mm; text-align: left; padding-left: 12px; }
       .on { font-weight: bold; text-decoration: underline; } p { font-size: 11pt; } .c { text-align: center; } .r { text-align: right; } .note { font-size: 9.5pt; margin-top: 16mm; }
       .state { text-align: center; font-size: 10pt; margin-top: 4mm; }
@@ -435,8 +435,8 @@
       </table>
       <p class="c" style="margin-top:14mm">상기와 같이 휴가를 신청하오니 결재하여 주시기 바랍니다.</p>
       <p class="c" style="margin-top:10mm">${day(r.created_at)}</p>
-      <p class="r sig" style="margin-top:8mm">성명 : &nbsp; ${esc(nameOf(r.user_id))} &nbsp; ${App.stampSvg(nameOf(r.user_id), 44)}</p>
-      <p class="state">[ ${state} · 인트라넷 전자결재 · 도장은 테스트용 그림입니다 ]</p>
+      <p class="r" style="margin-top:8mm">성명 : &nbsp; ${esc(nameOf(r.user_id))} &nbsp; (인)</p>
+      <p class="state">[ ${state} · 인트라넷 전자결재 ]</p>
       <p class="note">* 1개월내 최초 신청은 연차(반차)를 우선적으로 사용해야함.</p>
     </body></html>`);
     w.document.close();

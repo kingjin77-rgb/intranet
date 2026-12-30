@@ -77,7 +77,7 @@ async function build(day: string): Promise<{ ok: boolean; count?: number; reason
   let text = '';
   for (let i = 0; i < 3; i++) {
     const res = await client.messages.create({
-      model: MODEL, max_tokens: 6000, output_config: { effort: 'low' },
+      model: MODEL, max_tokens: 8000, output_config: { effort: 'low' },
       tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: MAX_SEARCHES }],
       messages,
     // deno-lint-ignore no-explicit-any
@@ -94,7 +94,7 @@ async function build(day: string): Promise<{ ok: boolean; count?: number; reason
   return { ok: true, count: items.length };
 }
 
-if (import.meta.main) Deno.serve(async (req: Request) => {
+Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') return new Response('POST only', { status: 405 });
   const { data: cfg } = await sb.from('push_config').select('secret').eq('id', 1).maybeSingle();
   if (!cfg?.secret || req.headers.get('x-push-secret') !== cfg.secret) return new Response('unauthorized', { status: 401 });
