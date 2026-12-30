@@ -1791,3 +1791,18 @@ th { background: var(--surface-2); }
 .gov-list b { font-size: calc(13.5px * var(--fs)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gov-list small { color: var(--text-2, var(--muted)); font-size: calc(11.5px * var(--fs)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 899px) { .gov-list { display: flex; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 4px; } .gov-list a { flex: none; width: 128px; scroll-snap-align: start; } }
+
+/* 행정정보 조회 (v9.10) */
+.gov-form { display: flex; gap: 6px; margin-bottom: 8px; }
+.gov-form select { flex: none; width: auto; margin: 0; } .gov-form input { flex: 1; min-width: 0; margin: 0; } .gov-form .btn { flex: none; white-space: nowrap; }
+.gov-rows { list-style: none; display: flex; flex-direction: column; }
+.gov-rows li { padding: 10px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.gov-title { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: var(--text); text-align: left; cursor: pointer; text-decoration: none; }
+.gov-title:hover { text-decoration: underline; }
+.gov-rows .muted { font-size: calc(12.5px * var(--fs)); } .gov-rows .muted a { margin-left: 6px; text-decoration: underline; }
+.gov-detail { margin-top: 8px; padding: 10px 12px; background: var(--surface-2); border-left: 3px solid var(--gold); font-size: calc(13.5px * var(--fs)); }
+.gov-detail h4 { font-size: calc(12.5px * var(--fs)); color: var(--accent); margin: 8px 0 2px; } .gov-detail h4:first-child { margin-top: 0; }
+.gov-detail p { white-space: pre-wrap; }
+.gov-need { margin: 6px 0 0 18px; } .gov-count { margin-bottom: 0; }
+.gov-go { margin-left: auto; font-size: calc(12.5px * var(--fs)); font-weight: 600; text-decoration: underline; }
+.gov-card h2 { display: flex; align-items: baseline; gap: 8px; }

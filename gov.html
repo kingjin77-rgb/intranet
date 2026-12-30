@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>행정정보 조회 · 사내 인트라넷</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#14161a">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="인트라넷">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="style.css?v=9.10.0">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
+<script src="config.js?v=9.10.0"></script>
+<script src="app.js?v=9.10.0"></script>
+<script src="xmas.js?v=9.10.0"></script>
+</head>
+<body>
+<main class="container">
+  <div class="page-title">행정정보 조회 <span class="badge none">테스트용</span></div>
+  <p class="muted" style="margin-bottom:8px">공공기관 자료를 인트라넷 안에서 바로 찾아봅니다.</p>
+  <div class="tabs" id="govTabs">
+    <button class="tab active" data-tab="law">법령·판례</button>
+    <button class="tab" data-tab="bldg">건축물대장</button>
+    <button class="tab" data-tab="trade">아파트 실거래가</button>
+    <button class="tab" data-tab="land">토지·공시지가</button>
+  </div>
+
+  <section class="card" data-pane="law">
+    <form id="lawForm" class="gov-form">
+      <select id="lawTarget" aria-label="찾을 종류"><option value="prec">판례</option><option value="law">법령</option><option value="expc">법령해석례</option></select>
+      <input type="search" id="lawQ" maxlength="100" placeholder="예) 지체상금, 관리처분계획, 분양전환" required>
+      <button class="btn" type="submit">찾기</button>
+    </form>
+    <p class="muted" id="lawNote">국가법령정보센터 자료입니다. 판례는 제목을 누르면 판시사항과 판결요지가 바로 펼쳐집니다.</p>
+    <div id="lawOut"></div>
+  </section>
+
+  <section class="card" data-pane="bldg" hidden><div class="gov-wait" data-need="data"></div></section>
+  <section class="card" data-pane="trade" hidden><div class="gov-wait" data-need="data"></div></section>
+  <section class="card" data-pane="land" hidden><div class="gov-wait" data-need="data"></div></section>
+</main>
+<script>
+(async () => {
+  const { sb, esc } = App;
+  const me = await App.requireAuth();
+  if (!me) return;
+
+  // 서버 함수 gov 부르기 (키는 서버에만 있다)
+  async function gov(body) {
+    const { data } = await sb.auth.getSession();
+    const token = data && data.session ? data.session.access_token : '';
+    const res = await fetch(`${window.INTRANET_CONFIG.SUPABASE_URL}/functions/v1/gov`, {
+      method: 'POST', headers: { authorization: `Bearer ${token}`, apikey: window.INTRANET_CONFIG.SUPABASE_ANON_KEY, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(j.error || '조회하지 못했습니다');
+    return j;
+  }
+
+  // 탭
+  const show = (t) => { document.querySelectorAll('#govTabs .tab').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+    document.querySelectorAll('[data-pane]').forEach(p => { p.hidden = p.dataset.pane !== t; }); };
+  document.getElementById('govTabs').addEventListener('click', (e) => { const b = e.target.closest('.tab'); if (b) { show(b.dataset.tab); history.replaceState(null, '', '#' + b.dataset.tab); } });
+  if (['law', 'bldg', 'trade', 'land'].includes(location.hash.slice(1))) show(location.hash.slice(1));
+
+  // 아직 키가 없는 조회: 무엇이 필요한지 알려 준다
+  const waitMsg = `<p><b>공공데이터포털 키가 들어오면 켜집니다.</b></p>
+    <p class="muted">data.go.kr 에서 인증키를 받고 아래 자료에 "활용신청"을 한 뒤, ${me.role === 'admin' ? '<a href="admin.html">직원관리 → AI·API 키</a>의 "공공데이터포털 키" 칸에 넣어 주세요.' : '관리자가 키를 넣으면 바로 쓸 수 있습니다.'}</p>
+    <ul class="muted gov-need"><li>국토교통부 건축HUB 건축물대장정보 서비스</li><li>국토교통부 아파트 매매·전월세 실거래가 자료</li><li>국토교통부 개별공시지가·토지특성 정보</li><li>행정안전부 행정표준코드 법정동코드</li></ul>`;
+  document.querySelectorAll('.gov-wait').forEach(d => { d.innerHTML = waitMsg; });
+  gov({ action: 'status' }).then((s) => {
+    if (!s.law) document.getElementById('lawNote').textContent = '국가법령정보 키가 없어 검색할 수 없습니다. 관리자에게 알려 주세요.';
+    if (s.data) document.querySelectorAll('.gov-wait').forEach(d => { d.innerHTML = '<p class="muted">키가 등록됐습니다. 이 조회 화면은 곧 열립니다.</p>'; });
+  }).catch(() => {});
+
+  // 법령·판례 검색
+  const out = document.getElementById('lawOut');
+  const safe = (u) => /^https:\/\/www\.law\.go\.kr\//.test(String(u || '')) ? u : '#';
+  document.getElementById('lawForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const target = document.getElementById('lawTarget').value, query = document.getElementById('lawQ').value.trim();
+    if (query.length < 2) return App.toast('검색어를 두 글자 이상 넣어 주세요.', true);
+    out.innerHTML = '<p class="muted">찾는 중…</p>';
+    try {
+      const r = await gov({ action: 'law', target, query });
+      if (!r.rows.length) { out.innerHTML = '<p class="muted">찾은 것이 없습니다. 검색어를 바꿔 보세요.</p>'; return; }
+      out.innerHTML = `<p class="muted gov-count">모두 ${Number(r.total).toLocaleString()}건 중 ${r.rows.length}건</p><ul class="gov-rows">${r.rows.map(x => `<li>
+        ${target === 'prec' ? `<button type="button" class="gov-title" data-prec="${esc(x.id)}" aria-expanded="false">${esc(x.title)}</button>` : `<a class="gov-title" href="${esc(safe(x.link))}" target="_blank" rel="noopener noreferrer">${esc(x.title)}</a>`}
+        <div class="muted">${esc(x.sub)}${x.date ? ' · ' + esc(x.date) : ''} ${target === 'prec' ? `<a href="${esc(safe(x.link))}" target="_blank" rel="noopener noreferrer">원문</a>` : ''}</div>
+        <div class="gov-detail" hidden></div></li>`).join('')}</ul>`;
+    } catch (err) { out.innerHTML = `<p class="bad-text">${esc(err.message)}</p>`; }
+  });
+  // 판례 제목을 누르면 그 자리에서 판시사항·판결요지를 펼친다
+  out.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-prec]'); if (!b) return;
+    const box = b.closest('li').querySelector('.gov-detail');
+    if (!box.hidden) { box.hidden = true; b.setAttribute('aria-expanded', 'false'); return; }
+    box.hidden = false; b.setAttribute('aria-expanded', 'true');
+    if (box.dataset.done) return;
+    box.innerHTML = '<p class="muted">불러오는 중…</p>';
+    try {
+      const p = await gov({ action: 'prec', id: b.dataset.prec });
+      const part = (t, v) => v ? `<h4>${t}</h4><p>${esc(v)}</p>` : '';
+      box.innerHTML = (part('판시사항', p.issue) + part('판결요지', p.summary) + part('참조조문', p.refs) + part('참조판례', p.cases)) || part('판결 내용', p.text) || '<p class="muted">요지가 등록되지 않은 판례입니다. "원문"을 눌러 확인해 주세요.</p>';
+      box.dataset.done = '1';
+    } catch (err) { box.innerHTML = `<p class="bad-text">${esc(err.message)}</p>`; }
+  });
+  const q0 = new URLSearchParams(location.search).get('q');
+  if (q0) { document.getElementById('lawQ').value = q0; document.getElementById('lawForm').requestSubmit(); }
+})();
+</script>
+</body>
+</html>
