@@ -1754,3 +1754,16 @@ th { background: var(--surface-2); }
 .form-row input[data-c=what] { flex: 1; min-width: 0; }
 .form-row input[data-c=amt] { width: 130px; text-align: right; }
 @media (max-width: 480px) { .form-row input[data-c=amt] { width: 100px; } }
+
+/* 아침 뉴스 브리핑 (v9.7) */
+.news-card { scroll-margin-top: 70px; }
+.news-cat { margin-bottom: 10px; }
+.news-cat > b { font-size: calc(12px * var(--fs)); color: var(--primary); }
+.news-cat ul { list-style: none; margin: 4px 0 0; display: flex; flex-direction: column; gap: 8px; }
+.news-cat li { font-size: calc(14px * var(--fs)); line-height: 1.45; overflow-wrap: anywhere; }
+.news-cat li a { color: var(--text); font-weight: 600; text-decoration: none; }
+.news-cat li a:hover { text-decoration: underline; }
+.news-cat li .muted { font-size: calc(12.5px * var(--fs)); }
+.news-foot { font-size: calc(12px * var(--fs)); display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-top: 6px; }
+.news-toggle { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.news-toggle input { width: auto; }
