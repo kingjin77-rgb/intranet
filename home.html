@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=9.7.1">
+<link rel="stylesheet" href="style.css?v=9.7.2">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=9.7.1"></script>
-<script src="app.js?v=9.7.1"></script>
-<script src="xmas.js?v=9.7.1"></script>
+<script src="config.js?v=9.7.2"></script>
+<script src="app.js?v=9.7.2"></script>
+<script src="xmas.js?v=9.7.2"></script>
 </head>
 <body>
 <main class="container">
@@ -41,6 +41,11 @@
   </div>
 
   <!-- AI 도우미: 홈에서 바로 묻기 -->
+  <!-- 바로가기: 메뉴 안쪽 탭에 있는 기능을 홈에서 한 번에 연다 -->
+  <nav class="quick" id="quick" aria-label="바로가기">
+    <a href="office.html">출퇴근</a><a href="office.html#leave">휴가 신청</a><a href="office.html#forms">결재 양식</a><a href="office.html#book">회의실·차량</a><a href="letters.html">공문대장</a><a href="library.html">자료실</a>
+  </nav>
+
   <form class="card home-ai" id="homeAi" action="ai.html" method="get">
     <div class="home-ai-holo" id="homeAiHolo" hidden></div>
     <div class="home-ai-main">
@@ -69,11 +74,15 @@
 
   <!-- 아침 뉴스 브리핑 (026): 평일 아침 서버가 골라 넣는다. 기능이 없는 DB 면 숨긴 채 둔다 -->
   <section class="card news-card" id="news" hidden>
-    <h2>아침 뉴스 브리핑 <span class="count" id="newsDay"></span> <span class="badge none">테스트용</span></h2>
+    <!-- 평소에는 한 줄로 접어 둔다. 누르거나 알림으로 들어오면 펼친다 -->
+    <button class="news-head" type="button" id="newsHead" aria-expanded="false" aria-controls="newsBody">
+      <b>아침 뉴스</b> <span class="count" id="newsDay"></span> <span class="news-top" id="newsTop"></span> <span class="news-more" id="newsMore">펼치기</span></button>
+    <div id="newsBody" hidden>
     <div id="newsList"></div>
-    <p class="muted news-foot">AI가 웹에서 고른 기사입니다. 제목과 요약이 틀릴 수 있으니 원문을 확인해 주세요.
+    <p class="muted news-foot"><span class="badge none">테스트용</span> AI가 웹에서 고른 기사입니다. 제목과 요약이 틀릴 수 있으니 원문을 확인해 주세요.
       <label class="news-toggle"><input type="checkbox" id="newsAlert"> 아침 알림 받기</label>
       <button class="btn ghost sm" type="button" id="newsRun" hidden>지금 만들기</button></p>
+    </div>
   </section>
 
   <!-- 한눈에 보기: 숫자 타일 + 그래프 -->
@@ -140,7 +149,13 @@
     if (admin) { const run = document.getElementById('newsRun'); run.hidden = false;
       run.onclick = async () => { run.disabled = true; const r = await sb.rpc('admin_news_run'); if (r.error) { run.disabled = false; return App.toast(App.errMsg(r.error), true); }
         App.toast('만드는 중입니다. 1~2분 뒤 새로 고치면 보입니다.'); }; }
-    if (location.hash === '#news') card.scrollIntoView({ block: 'start' });
+    const head = document.getElementById('newsHead'), body = document.getElementById('newsBody');
+    const n = b ? (b.items || []).length : 0;
+    document.getElementById('newsTop').textContent = b ? `${n}건 · ${(b.items[0] || {}).title || ''}` : '아직 없음';
+    const fold = (open) => { body.hidden = !open; head.setAttribute('aria-expanded', String(open)); document.getElementById('newsMore').textContent = open ? '접기' : '펼치기'; };
+    head.onclick = () => fold(body.hidden);
+    if (location.hash === '#news') { fold(true); card.scrollIntoView({ block: 'start' }); }
+    addEventListener('hashchange', () => { if (location.hash === '#news') { fold(true); card.scrollIntoView({ block: 'start' }); } });
   })();
   // AI 비서 캐릭터와 인사 (글을 적는 동안은 '생각 중' 표정)
   try {
@@ -154,7 +169,7 @@
     q.addEventListener('input', () => setMood(q.value.trim() ? 'think' : 'idle'));
     document.getElementById('homeAi').addEventListener('submit', () => { if (q.value.trim()) setMood('done'); });
     // 3D 홀로그램 얼굴: 띄우는 데 성공하면 그림 캐릭터 대신 보여 준다 (실패하면 그림 캐릭터 그대로)
-    App.loadScript('face3d.js?v=9.7.1').then(async () => {
+    App.loadScript('face3d.js?v=9.7.2').then(async () => {
       const box = document.getElementById('homeAiHolo');
       box.hidden = false;
       holo = await window.Face3D.mount(box);
