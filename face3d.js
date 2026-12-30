@@ -7,7 +7,9 @@
   'use strict';
   // ───────────── 조절판 ─────────────
   /** 고개가 돌아가는 최대 각도(라디안): 좌우 / 위아래 */
-  const MAX_YAW = 0.55, MAX_PITCH = 0.28;
+  const MAX_YAW = 0.75, MAX_PITCH = 0.36;
+  /** 얼굴을 누르면 끄덕이는 시간(밀리초) */
+  const NOD_MS = 1100;
   /** 마우스에서 이 거리(픽셀)만큼 떨어지면 최대로 돌린다 */
   const REACH = 420;
   /** 마우스가 멈춘 뒤 혼자 둘러보기로 돌아가는 시간(밀리초) */
@@ -120,10 +122,11 @@
       const U = (n) => gl.getUniformLocation(pr, n), uW = U('w'), uB = U('blink'), uR = U('rot'), uA = U('aspect'), uT = U('time'), uG = U('glow'), uP = U('power'), uK = U('talk');
       box.textContent = ''; box.appendChild(cv); box.classList.add('face3d-on');
       const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let w = MOODS.idle.slice(), target = MOODS.idle, g = GLOW.idle.slice(), gt = GLOW.idle, talk = 0, talkTo = 0, yaw = 0, pitch = 0, ty = 0, tp = 0, lastMove = -1e9, blink = 0, nextBlink = performance.now() + 1500, raf = 0, alive = true, seen = true;
-      const onMove = (e) => { if (e.pointerType === 'touch') return; const r = cv.getBoundingClientRect(); if (!r.width) return;
+      let w = MOODS.idle.slice(), target = MOODS.idle, g = GLOW.idle.slice(), gt = GLOW.idle, talk = 0, talkTo = 0, yaw = 0, pitch = 0, ty = 0, tp = 0, lastMove = -1e9, nodUntil = 0, blink = 0, nextBlink = performance.now() + 1500, raf = 0, alive = true, seen = true;
+      const onMove = (e) => { const r = cv.getBoundingClientRect(); if (!r.width) return;
         ty = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / REACH)); tp = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / REACH)); lastMove = performance.now(); };
       document.addEventListener('pointermove', onMove, { passive: true });
+      cv.addEventListener('pointerdown', (e) => { onMove(e); nodUntil = performance.now() + NOD_MS; blink = 1; if (!raf && alive) raf = requestAnimationFrame(frame); });   // 누르면 끄덕이며 눈을 깜빡인다
       const io = 'IntersectionObserver' in window ? new IntersectionObserver((es) => { seen = es[0].isIntersecting; if (seen && !raf && alive) raf = requestAnimationFrame(frame); }) : null;
       if (io) io.observe(cv);
       function frame(now) {
@@ -132,8 +135,9 @@
         if (W && H) {
           if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
           const t = now / 1000;
-          if (now - lastMove > IDLE_MS) { ty = Math.sin(t * 0.55) * 0.55; tp = Math.sin(t * 0.8 + 1) * 0.18 + (target === MOODS.think ? -0.5 : 0); }   // 혼자 둘러보기
-          yaw += (ty * MAX_YAW - yaw) * 0.08; pitch += (tp * MAX_PITCH - pitch) * 0.08;
+          if (now - lastMove > IDLE_MS) { ty = Math.sin(t * 0.9) * 0.75 + Math.sin(t * 0.37 + 2) * 0.25; tp = Math.sin(t * 1.3 + 1) * 0.35 + (target === MOODS.think ? -0.5 : 0); }   // 혼자 둘러보기(크게)
+          const nod = now < nodUntil ? Math.sin((1 - (nodUntil - now) / NOD_MS) * Math.PI * 4) * 0.9 : 0;                       // 누르면 두 번 끄덕
+          yaw += (ty * MAX_YAW - yaw) * 0.08; pitch += ((tp + nod) * MAX_PITCH - pitch) * (nod ? 0.25 : 0.08);
           for (let i = 0; i < 4; i++) w[i] += (target[i] - w[i]) * 0.1;
           for (let i = 0; i < 3; i++) g[i] += (gt[i] - g[i]) * 0.1;
           talk += (talkTo - talk) * 0.15;
