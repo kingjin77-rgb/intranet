@@ -1,3 +1,5 @@
 # Supabase CLI 로 배포할 때만 쓰는 설정 (대시보드에서 만들 때는 "Enforce JWT verification" 을 끄면 같음)
 [functions.send-push]
 verify_jwt = false
+[functions.news]
+verify_jwt = false
