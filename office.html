@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=9.5.0">
+<link rel="stylesheet" href="style.css?v=9.5.1">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=9.5.0"></script>
-<script src="app.js?v=9.5.0"></script>
-<script src="xmas.js?v=9.5.0"></script>
+<script src="config.js?v=9.5.1"></script>
+<script src="app.js?v=9.5.1"></script>
+<script src="xmas.js?v=9.5.1"></script>
 </head>
 <body>
 <main class="container">
@@ -76,6 +76,12 @@
     <div class="card">
       <h2>내 신청</h2>
       <ul class="people leave-list" id="myLeaves"></ul>
+    </div>
+    <div class="card" id="leaveSumCard" hidden>
+      <h2><span id="leaveSumTitle">휴가 사용 현황</span> <span class="badge none">테스트용</span></h2>
+      <p class="muted" id="leaveSumMine" style="margin:-4px 0 8px"></p>
+      <div class="table-wrap" id="leaveSumAll" hidden></div>
+      <p class="muted" style="margin:8px 0 0">승인된 신청만 자동 집계합니다. 주말은 빼고 공휴일은 빼지 않습니다. 연차 잔여 = 부여일수 − (연차·월차·반차 사용).</p>
     </div>
     <div class="card">
       <h2>다가오는 휴가·외근 (승인됨)</h2>
@@ -269,6 +275,45 @@
     const up = all.filter(r => r.status === 'approved' && r.end_date >= kst()).sort((a, b) => a.start_date.localeCompare(b.start_date));
     document.getElementById('upcoming').innerHTML = up.length ? up.map(r => `<li><span>휴가 <b>${esc(nameOf(r.user_id))}</b> ${esc(r.kind)}</span><span class="when">${range(r)}</span></li>`).join('')
       : '<li class="muted">예정된 휴가·외근이 없습니다</li>';
+    renderSummary();
+  }
+  // 휴가 사용 현황: 승인된 신청을 직원·종류별로 자동 집계한다. 본인 것은 누구나, 전 직원 표는 관리자만
+  const SUM_COLS = ['연차', '병가', '경조사', '공가', '여름휴가', '예비군', '기타'];
+  const sumCol = (k) => /연차|월차|반차/.test(k) ? '연차' : k === '경조' ? '경조사' : SUM_COLS.includes(k) ? k : /외근|출장/.test(k) ? null : '기타';
+  let quota = null;
+  async function renderSummary() {
+    const year = +kst().slice(0, 4);
+    if (quota === null) { const { data, error } = await sb.from('leave_quota').select('*').eq('year', year); if (error) return; quota = Object.fromEntries((data || []).map(q => [q.user_id, +q.days])); }
+    const use = {};
+    for (const r of leaves) {
+      if (r.status !== 'approved') continue;
+      const c = sumCol(r.kind); if (!c) continue;
+      const a = r.start_date < `${year}-01-01` ? `${year}-01-01` : r.start_date, b = r.end_date > `${year}-12-31` ? `${year}-12-31` : r.end_date;
+      if (a > b) continue;
+      const u = use[r.user_id] = use[r.user_id] || {}; u[c] = (u[c] || 0) + leaveDays(r.kind, a, b);
+    }
+    const left = (id) => quota[id] == null ? null : quota[id] - ((use[id] || {})['연차'] || 0);
+    const mine = use[me.id] || {}, ml = left(me.id);
+    document.getElementById('leaveSumTitle').textContent = `${year}년 휴가 사용 현황`;
+    document.getElementById('leaveSumMine').innerHTML = `나: 연차 사용 <b>${mine['연차'] || 0}</b>일` + (ml == null ? ' · 부여일수 미입력' : ` / 부여 ${quota[me.id]}일 · 잔여 <b>${ml}</b>일`)
+      + SUM_COLS.slice(1).filter(c => mine[c]).map(c => ` · ${c} ${mine[c]}일`).join('');
+    document.getElementById('leaveSumCard').hidden = false;
+    if (!admin) return;
+    const rows = Object.values(people).filter(p => p.active !== false).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+    const box = document.getElementById('leaveSumAll'); box.hidden = false;
+    box.innerHTML = `<table><thead><tr><th>이름</th><th>부여</th>${SUM_COLS.map(c => `<th>${c}</th>`).join('')}<th>연차 잔여</th></tr></thead><tbody>` + rows.map(p => { const u = use[p.id] || {}, l = left(p.id);
+      return `<tr><td>${esc(p.name)}</td><td><button class="btn ghost sm" data-quota="${p.id}" title="연차 부여일수 입력">${quota[p.id] == null ? '입력' : quota[p.id]}</button></td>${SUM_COLS.map(c => `<td>${u[c] || ''}</td>`).join('')}<td>${l == null ? '' : `<b${l < 0 ? ' style="color:var(--danger)"' : ''}>${l}</b>`}</td></tr>`; }).join('') + '</tbody></table>';
+    box.onclick = async (e) => {
+      const b = e.target.closest('[data-quota]'); if (!b) return;
+      const id = b.dataset.quota, v = prompt(`${nameOf(id)} 님의 ${year}년 연차 부여일수 (비우면 삭제)`, quota[id] == null ? '15' : quota[id]);
+      if (v === null) return;
+      const n = v.trim() === '' ? null : Number(v);
+      if (n !== null && !(n >= 0 && n <= 60)) return toast('0~60 사이 숫자로 입력해 주세요.', true);
+      const { error } = await sb.rpc('admin_set_leave_quota', { p_user: id, p_year: year, p_days: n });
+      if (error) return toast(errMsg(error), true);
+      if (n === null) delete quota[id]; else quota[id] = n;
+      toast('부여일수를 저장했습니다.'); renderSummary();
+    };
   }
   document.querySelector('[data-pane="leave"]').onclick = async (e) => {
     const b = e.target.closest('button[data-act]');
