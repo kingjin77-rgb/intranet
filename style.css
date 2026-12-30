@@ -1774,7 +1774,19 @@ th { background: var(--surface-2); }
 .news-more { white-space: nowrap; color: var(--primary); font-size: calc(12.5px * var(--fs)); }
 #newsBody { margin-top: 8px; }
 
-/* 홈 바로가기 (v9.7.2) */
-.quick { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
-.quick a { padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font-size: calc(13.5px * var(--fs)); font-weight: 600; text-decoration: none; white-space: nowrap; }
-.quick a:hover { border-color: var(--primary); color: var(--primary); }
+/* 홈 정리 (v9.8): 아이콘 격자 + 행정 서비스 */
+.home-hello { align-items: center; }
+.apps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin: 0 0 10px; padding: 10px 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+.apps a { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 2px; border-radius: 8px; color: var(--text); text-decoration: none; font-size: calc(12.5px * var(--fs)); text-align: center; min-width: 0; }
+.apps a:hover, .apps a:focus-visible { background: var(--surface-2); }
+.apps a i { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--surface-2); color: var(--primary); font-style: normal; font-weight: 700; font-size: 12px; }
+.apps a i .ic { width: 22px; height: 22px; }
+.apps a span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+@media (max-width: 899px) { .apps { grid-template-columns: repeat(4, minmax(0, 1fr)); } .home-ai-holo { height: 130px; } }
+.gov-card { margin-bottom: 8px; padding-bottom: 10px; }
+.gov-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.gov-list a { display: flex; flex-direction: column; gap: 1px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); text-decoration: none; min-width: 0; }
+.gov-list a:hover { border-color: var(--primary); }
+.gov-list b { font-size: calc(13.5px * var(--fs)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gov-list small { color: var(--text-2, var(--muted)); font-size: calc(11.5px * var(--fs)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 899px) { .gov-list { display: flex; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 4px; } .gov-list a { flex: none; width: 128px; scroll-snap-align: start; } }
