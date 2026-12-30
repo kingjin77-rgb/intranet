@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=9.5.2">
+<link rel="stylesheet" href="style.css?v=9.6.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=9.5.2"></script>
-<script src="app.js?v=9.5.2"></script>
-<script src="xmas.js?v=9.5.2"></script>
+<script src="config.js?v=9.6.0"></script>
+<script src="app.js?v=9.6.0"></script>
+<script src="xmas.js?v=9.6.0"></script>
 </head>
 <body>
 <main class="container">
@@ -121,7 +121,7 @@
     q.addEventListener('input', () => setMood(q.value.trim() ? 'think' : 'idle'));
     document.getElementById('homeAi').addEventListener('submit', () => { if (q.value.trim()) setMood('done'); });
     // 3D 홀로그램 얼굴: 띄우는 데 성공하면 그림 캐릭터 대신 보여 준다 (실패하면 그림 캐릭터 그대로)
-    App.loadScript('face3d.js?v=9.5.2').then(async () => {
+    App.loadScript('face3d.js?v=9.6.0').then(async () => {
       const box = document.getElementById('homeAiHolo');
       box.hidden = false;
       holo = await window.Face3D.mount(box);
