@@ -1746,3 +1746,11 @@ th { background: var(--surface-2); }
 @media (prefers-reduced-motion: reduce) { .face3d-canvas { animation: none; } }
 @media (max-width: 899px) { .home-ai { flex-direction: column; gap: 10px; } .home-ai-holo { width: 100%; height: 190px; min-height: 0; } }
 @media print { .home-ai-holo { display: none; } }
+
+/* 결재 양식 (v9.6) */
+.form-fields { margin-top: 10px; }
+.form-fields .form-full { grid-column: 1 / -1; }
+.form-row { display: flex; gap: 6px; margin-bottom: 6px; }
+.form-row input[data-c=what] { flex: 1; min-width: 0; }
+.form-row input[data-c=amt] { width: 130px; text-align: right; }
+@media (max-width: 480px) { .form-row input[data-c=amt] { width: 100px; } }

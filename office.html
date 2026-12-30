@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=9.5.2">
+<link rel="stylesheet" href="style.css?v=9.6.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=9.5.2"></script>
-<script src="app.js?v=9.5.2"></script>
-<script src="xmas.js?v=9.5.2"></script>
+<script src="config.js?v=9.6.0"></script>
+<script src="app.js?v=9.6.0"></script>
+<script src="xmas.js?v=9.6.0"></script>
 </head>
 <body>
 <main class="container">
@@ -25,6 +25,7 @@
   <div class="tabs" id="tabs">
     <button class="tab active" data-tab="clock">출퇴근</button>
     <button class="tab" data-tab="leave">휴가·외근 <small class="muted">테스트</small> <span id="leaveBadge"></span></button>
+    <button class="tab" data-tab="forms" hidden>결재 양식 <small class="muted">테스트</small> <span id="formBadge"></span></button>
     <button class="tab" data-tab="book">회의실·차량 예약</button>
   </div>
 
@@ -90,6 +91,32 @@
   </section>
 
   <!-- 예약 -->
+  <!-- 결재 양식: 출장·지출·구매·일반 기안 (forms.js) -->
+  <section data-pane="forms" hidden>
+    <form class="card" id="formForm">
+      <h2>결재 올리기 <span class="badge none" title="정식 사용 전 시험 운영 중입니다">테스트용</span></h2>
+      <p class="muted" id="fLine" style="margin:-4px 0 8px"></p>
+      <div class="grid2">
+        <div><label for="fForm">양식</label><select id="fForm"></select></div>
+        <div id="fApproverBox"><label for="fApprover">결재자</label><select id="fApprover"></select></div>
+      </div>
+      <div class="grid2 form-fields" id="fFields"></div>
+      <div class="btn-row"><button class="btn" type="submit">결재 올리기</button></div>
+    </form>
+    <div class="card" id="formToMeCard" hidden>
+      <h2>내가 결재할 문서</h2>
+      <ul class="people leave-list" id="formToMe"></ul>
+    </div>
+    <div class="card">
+      <h2>내가 올린 문서</h2>
+      <ul class="people leave-list" id="formMine"></ul>
+    </div>
+    <div class="card" id="formDoneCard" hidden>
+      <h2>처리한 문서</h2>
+      <ul class="people leave-list" id="formDone"></ul>
+    </div>
+  </section>
+
   <section data-pane="book" hidden>
     <div class="card">
       <div class="filter-row">
@@ -146,6 +173,9 @@
   }
   tabs.onclick = (e) => { const b = e.target.closest('.tab'); if (b) show(b.dataset.tab); };
   if (['leave', 'book'].includes(location.hash.slice(1))) show(location.hash.slice(1));
+  // 결재 양식: 따로 불러온다. DB 업데이트 전이면 탭이 숨겨진 채로 남는다
+  App.loadScript('forms.js?v=9.6.0').then(() => window.JLForms.init({ sb, me, people, admin, esc, toast, errMsg }))
+    .then((ok) => { if (ok && location.hash === '#forms') show('forms'); }).catch(() => {});
 
   // ===== 출퇴근 =====
   const tick = () => (document.getElementById('clockNow').textContent = new Date().toLocaleString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit' }));
@@ -328,7 +358,7 @@
     const box = document.getElementById('leaveSumAll'); box.hidden = false;
     box.innerHTML = `<table><thead><tr><th>이름</th><th>입사일</th><th>기간</th><th>부여</th>${SUM_COLS.map(c => `<th>${c}</th>`).join('')}<th>연차 잔여</th></tr></thead><tbody>` + rows.map(p => { const x = stat(p.id);
       return `<tr><td>${esc(p.name)}</td><td><button class="btn ghost sm" data-hire="${p.id}" title="입사일 입력">${hire[p.id] || '입력'}</button></td><td class="muted">${md(x.from)}~${md(x.to)}</td>
-        <td><button class="btn ghost sm" data-quota="${p.id}" data-year="${x.from.slice(0, 4)}" title="부여일수 직접 입력 (비우면 자동 계산)">${x.grant == null ? '입력' : x.grant + (x.auto ? ' 자동' : '')}</button></td>${SUM_COLS.map(c => `<td>${x.u[c] || ''}</td>`).join('')}<td>${x.left == null ? '' : `<b${x.left < 0 ? ' style="color:var(--danger)"' : ''}>${x.left}</b>`}</td></tr>`; }).join('') + '</tbody></table>';
+        <td><button class="btn ghost sm" data-quota="${p.id}" data-year="${x.from.slice(0, 4)}" title="부여일수 직접 입력 (비우면 자동 계산)">${x.grant == null ? '입력' : x.grant + (x.auto ? ' 자동' : '')}</button></td>${SUM_COLS.map(c => `<td>${x.u[c] || ''}</td>`).join('')}<td>${x.left == null ? '' : `<b${x.left < 0 ? ' style="color:var(--bad)"' : ''}>${x.left}</b>`}</td></tr>`; }).join('') + '</tbody></table>';
     box.onclick = async (e) => {
       const hb = e.target.closest('[data-hire]');
       if (hb) {
