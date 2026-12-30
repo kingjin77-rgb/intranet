@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=9.5.1">
+<link rel="stylesheet" href="style.css?v=9.5.2">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=9.5.1"></script>
-<script src="app.js?v=9.5.1"></script>
-<script src="xmas.js?v=9.5.1"></script>
+<script src="config.js?v=9.5.2"></script>
+<script src="app.js?v=9.5.2"></script>
+<script src="xmas.js?v=9.5.2"></script>
 </head>
 <body>
 <main class="container">
@@ -81,7 +81,7 @@
       <h2><span id="leaveSumTitle">휴가 사용 현황</span> <span class="badge none">테스트용</span></h2>
       <p class="muted" id="leaveSumMine" style="margin:-4px 0 8px"></p>
       <div class="table-wrap" id="leaveSumAll" hidden></div>
-      <p class="muted" style="margin:8px 0 0">승인된 신청만 자동 집계합니다. 주말은 빼고 공휴일은 빼지 않습니다. 연차 잔여 = 부여일수 − (연차·월차·반차 사용).</p>
+      <p class="muted" style="margin:8px 0 0">승인된 신청만 자동 집계합니다(주말 제외, 공휴일 포함). 입사일이 있으면 입사일 기준 1년 단위로 법정 연차를 자동 계산합니다: 1년 미만은 한 달마다 1일(최대 11일), 1년 이상은 15일에 3년 차부터 2년마다 1일 가산(최대 25일), 출근율 80% 이상으로 가정. 연차 잔여 = 부여 − (연차·월차·반차 사용).</p>
     </div>
     <div class="card">
       <h2>다가오는 휴가·외근 (승인됨)</h2>
@@ -280,38 +280,76 @@
   // 휴가 사용 현황: 승인된 신청을 직원·종류별로 자동 집계한다. 본인 것은 누구나, 전 직원 표는 관리자만
   const SUM_COLS = ['연차', '병가', '경조사', '공가', '여름휴가', '예비군', '기타'];
   const sumCol = (k) => /연차|월차|반차/.test(k) ? '연차' : k === '경조' ? '경조사' : SUM_COLS.includes(k) ? k : /외근|출장/.test(k) ? null : '기타';
-  let quota = null;
+  let quota = null, hire = {};
+  /** 입사일 기준 연차 기간과 법정 부여일수(근로기준법 제60조, 출근율 80% 이상으로 가정).
+   *  1년 미만: 한 달 개근마다 1일(최대 11일) / 1년 이상: 15일, 3년 차부터 2년마다 1일 가산(최대 25일) */
+  function leaveTerm(hd, today) {
+    const [hy, hm, hdd] = hd.split('-').map(Number);
+    const anniv = (y) => { const d = new Date(y, hm - 1, hdd); if (d.getMonth() !== hm - 1) d.setDate(0); return App.ymdLocal(d); };
+    let y = +today.slice(0, 4); if (anniv(y) > today) y--;
+    if (y < hy) return null;                                   // 아직 입사 전
+    const n = y - hy, from = anniv(y), next = new Date(anniv(y + 1) + 'T00:00:00'); next.setDate(next.getDate() - 1);
+    let days;
+    if (n === 0) { const t = new Date(today + 'T00:00:00'); let m = (t.getFullYear() - hy) * 12 + (t.getMonth() + 1 - hm); if (t.getDate() < hdd) m--; days = Math.max(0, Math.min(11, m)); }
+    else days = Math.min(25, 15 + Math.floor((n - 1) / 2));
+    return { from, to: App.ymdLocal(next), days, n };
+  }
   async function renderSummary() {
-    const year = +kst().slice(0, 4);
-    if (quota === null) { const { data, error } = await sb.from('leave_quota').select('*').eq('year', year); if (error) return; quota = Object.fromEntries((data || []).map(q => [q.user_id, +q.days])); }
-    const use = {};
-    for (const r of leaves) {
-      if (r.status !== 'approved') continue;
-      const c = sumCol(r.kind); if (!c) continue;
-      const a = r.start_date < `${year}-01-01` ? `${year}-01-01` : r.start_date, b = r.end_date > `${year}-12-31` ? `${year}-12-31` : r.end_date;
-      if (a > b) continue;
-      const u = use[r.user_id] = use[r.user_id] || {}; u[c] = (u[c] || 0) + leaveDays(r.kind, a, b);
+    const today = kst(), year = +today.slice(0, 4);
+    if (quota === null) {
+      const { data, error } = await sb.from('leave_quota').select('*'); if (error) return;
+      quota = {}; (data || []).forEach(q => { quota[q.user_id + ':' + q.year] = +q.days; });
+      const h = await sb.from('leave_hire').select('*'); (h.data || []).forEach(x => { hire[x.user_id] = x.hire_date; });
     }
-    const left = (id) => quota[id] == null ? null : quota[id] - ((use[id] || {})['연차'] || 0);
-    const mine = use[me.id] || {}, ml = left(me.id);
-    document.getElementById('leaveSumTitle').textContent = `${year}년 휴가 사용 현황`;
-    document.getElementById('leaveSumMine').innerHTML = `나: 연차 사용 <b>${mine['연차'] || 0}</b>일` + (ml == null ? ' · 부여일수 미입력' : ` / 부여 ${quota[me.id]}일 · 잔여 <b>${ml}</b>일`)
-      + SUM_COLS.slice(1).filter(c => mine[c]).map(c => ` · ${c} ${mine[c]}일`).join('');
+    // 사람마다 집계 기간이 다르다: 입사일이 있으면 입사일 기준 1년, 없으면 올해 1~12월
+    const stat = (id) => {
+      const t = hire[id] ? leaveTerm(hire[id], today) : null;
+      const from = t ? t.from : `${year}-01-01`, to = t ? t.to : `${year}-12-31`;
+      const manual = quota[id + ':' + from.slice(0, 4)];
+      const grant = manual != null ? manual : t ? t.days : null;
+      const u = {};
+      for (const r of leaves) {
+        if (r.user_id !== id || r.status !== 'approved') continue;
+        const c = sumCol(r.kind); if (!c) continue;
+        const a = r.start_date < from ? from : r.start_date, b = r.end_date > to ? to : r.end_date;
+        if (a <= b) u[c] = (u[c] || 0) + leaveDays(r.kind, a, b);
+      }
+      return { t, from, to, grant, auto: manual == null && !!t, u, left: grant == null ? null : grant - (u['연차'] || 0) };
+    };
+    const md = (v) => `${+v.slice(5, 7)}/${+v.slice(8)}`;
+    const m = stat(me.id);
+    document.getElementById('leaveSumTitle').textContent = '휴가 사용 현황';
+    document.getElementById('leaveSumMine').innerHTML = `나 (${m.from.slice(0, 4)}.${md(m.from)} ~ ${m.to.slice(0, 4)}.${md(m.to)}): 연차 사용 <b>${m.u['연차'] || 0}</b>일`
+      + (m.grant == null ? ' · 부여일수 미입력' : ` / 부여 ${m.grant}일${m.auto ? '(자동)' : ''} · 잔여 <b>${m.left}</b>일`)
+      + SUM_COLS.slice(1).filter(c => m.u[c]).map(c => ` · ${c} ${m.u[c]}일`).join('');
     document.getElementById('leaveSumCard').hidden = false;
     if (!admin) return;
     const rows = Object.values(people).filter(p => p.active !== false).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
     const box = document.getElementById('leaveSumAll'); box.hidden = false;
-    box.innerHTML = `<table><thead><tr><th>이름</th><th>부여</th>${SUM_COLS.map(c => `<th>${c}</th>`).join('')}<th>연차 잔여</th></tr></thead><tbody>` + rows.map(p => { const u = use[p.id] || {}, l = left(p.id);
-      return `<tr><td>${esc(p.name)}</td><td><button class="btn ghost sm" data-quota="${p.id}" title="연차 부여일수 입력">${quota[p.id] == null ? '입력' : quota[p.id]}</button></td>${SUM_COLS.map(c => `<td>${u[c] || ''}</td>`).join('')}<td>${l == null ? '' : `<b${l < 0 ? ' style="color:var(--danger)"' : ''}>${l}</b>`}</td></tr>`; }).join('') + '</tbody></table>';
+    box.innerHTML = `<table><thead><tr><th>이름</th><th>입사일</th><th>기간</th><th>부여</th>${SUM_COLS.map(c => `<th>${c}</th>`).join('')}<th>연차 잔여</th></tr></thead><tbody>` + rows.map(p => { const x = stat(p.id);
+      return `<tr><td>${esc(p.name)}</td><td><button class="btn ghost sm" data-hire="${p.id}" title="입사일 입력">${hire[p.id] || '입력'}</button></td><td class="muted">${md(x.from)}~${md(x.to)}</td>
+        <td><button class="btn ghost sm" data-quota="${p.id}" data-year="${x.from.slice(0, 4)}" title="부여일수 직접 입력 (비우면 자동 계산)">${x.grant == null ? '입력' : x.grant + (x.auto ? ' 자동' : '')}</button></td>${SUM_COLS.map(c => `<td>${x.u[c] || ''}</td>`).join('')}<td>${x.left == null ? '' : `<b${x.left < 0 ? ' style="color:var(--danger)"' : ''}>${x.left}</b>`}</td></tr>`; }).join('') + '</tbody></table>';
     box.onclick = async (e) => {
+      const hb = e.target.closest('[data-hire]');
+      if (hb) {
+        const id = hb.dataset.hire, v = prompt(`${nameOf(id)} 님의 입사일 (예: 2023-03-02, 비우면 삭제)`, hire[id] || '');
+        if (v === null) return;
+        const d = v.trim().replace(/[./]/g, '-').replace(/-(\d)(?=-|$)/g, '-0$1');
+        if (d && (!/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(new Date(d + 'T00:00:00')))) return toast('2023-03-02 처럼 입력해 주세요.', true);
+        const { error } = await sb.rpc('admin_set_hire_date', { p_user: id, p_date: d || null });
+        if (error) return toast(errMsg(error), true);
+        if (d) hire[id] = d; else delete hire[id];
+        toast('입사일을 저장했습니다. 연차가 자동 계산됩니다.'); return renderSummary();
+      }
       const b = e.target.closest('[data-quota]'); if (!b) return;
-      const id = b.dataset.quota, v = prompt(`${nameOf(id)} 님의 ${year}년 연차 부여일수 (비우면 삭제)`, quota[id] == null ? '15' : quota[id]);
+      const id = b.dataset.quota, y = +b.dataset.year, key = id + ':' + y;
+      const v = prompt(`${nameOf(id)} 님의 연차 부여일수 직접 입력 (비우면 ${hire[id] ? '자동 계산' : '삭제'})`, quota[key] == null ? '' : quota[key]);
       if (v === null) return;
       const n = v.trim() === '' ? null : Number(v);
       if (n !== null && !(n >= 0 && n <= 60)) return toast('0~60 사이 숫자로 입력해 주세요.', true);
-      const { error } = await sb.rpc('admin_set_leave_quota', { p_user: id, p_year: year, p_days: n });
+      const { error } = await sb.rpc('admin_set_leave_quota', { p_user: id, p_year: y, p_days: n });
       if (error) return toast(errMsg(error), true);
-      if (n === null) delete quota[id]; else quota[id] = n;
+      if (n === null) delete quota[key]; else quota[key] = n;
       toast('부여일수를 저장했습니다.'); renderSummary();
     };
   }
