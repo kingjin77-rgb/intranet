@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=9.4.4">
+<link rel="stylesheet" href="style.css?v=9.5.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=9.4.4"></script>
-<script src="app.js?v=9.4.4"></script>
-<script src="xmas.js?v=9.4.4"></script>
+<script src="config.js?v=9.5.0"></script>
+<script src="app.js?v=9.5.0"></script>
+<script src="xmas.js?v=9.5.0"></script>
 </head>
 <body>
 <main class="container">
@@ -41,6 +41,12 @@
     <p class="muted" style="margin:-4px 0 8px">팀으로 올린 문서·자료·사건·업무·공지·채팅방은 그 팀원과 관리자만 봅니다. 직원별 팀은 아래 직원 목록에서 바꿉니다.</p>
     <div id="teamList"></div>
     <div class="btn-row"><button class="btn ghost sm" type="button" id="teamAdd">＋ 팀 추가</button></div>
+  </div>
+
+  <div class="card" id="leaveLineCard" hidden>
+    <h2>휴가 결재선 <span class="badge none">테스트용</span></h2>
+    <p class="muted" style="margin:-4px 0 8px">휴가를 신청하면 팀 담당 → 최종 결재자 순서로 자동 전달됩니다. 팀 담당이 없는 팀은 최종 결재자에게 바로 갑니다. 이름만 정해 둔 사람은 가입하는 순간부터 적용됩니다.</p>
+    <div id="leaveLineList"></div>
   </div>
 
   <div class="card" id="statusCard" hidden>
@@ -139,6 +145,29 @@
     if (p.error || a.error) return toast(errMsg(p.error || a.error), true);
     App.remember(p.data); await App.signAvatars(p.data);
     const joined = new Set(p.data.map(x => x.email));
+
+    // 휴가 결재선 (022): 최종 결재자 + 팀별 담당. DB 업데이트 전이면 카드를 숨긴 채 둔다
+    sb.from('leave_approvers').select('*').then(({ data: la, error: le }) => {
+      if (le) return;
+      const by = Object.fromEntries((la || []).map(x => [x.scope, x]));
+      const active = p.data.filter(x => x.active);
+      const row = (scope, label) => {
+        const cur = by[scope] || {};
+        const uid = cur.user_id || (active.filter(x => x.name === cur.name).length === 1 ? active.find(x => x.name === cur.name).id : '');
+        const waiting = cur.name && !uid ? ` <span class="badge pending">${esc(cur.name)} 님 가입 대기</span>` : '';
+        return `<div class="grid2" style="align-items:center;margin-bottom:6px"><div><b>${esc(label)}</b>${waiting}</div>
+          <div><select data-scope="${esc(scope)}"><option value="">${cur.name && !uid ? `(${esc(cur.name)} 님 가입 대기)` : '지정 안 함'}</option>${active.map(x => `<option value="${x.id}"${x.id === uid ? ' selected' : ''}>${esc(x.name)}${x.title ? ' ' + esc(x.title) : ''}</option>`).join('')}</select></div></div>`;
+      };
+      document.getElementById('leaveLineList').innerHTML = row('final', '최종 결재자 (모든 신청)') + (teams || []).map(t => row(t.id, `${t.name} 담당 (1차)`)).join('');
+      document.getElementById('leaveLineCard').hidden = false;
+      document.getElementById('leaveLineList').onchange = async (e) => {
+        const sel = e.target.closest('select[data-scope]'); if (!sel) return;
+        if (!sel.value && !confirm('이 자리의 결재자를 없앨까요?')) return load();
+        const { error } = await sb.rpc('admin_set_leave_approver', { p_scope: sel.dataset.scope, p_user: sel.value || null });
+        if (error) return toast(errMsg(error), true);
+        toast('휴가 결재선을 바꿨습니다.'); load();
+      };
+    });
 
     document.getElementById('memberCount').textContent = `${p.data.filter(x => x.active).length}명`;
     document.getElementById('members').innerHTML = p.data.map(x => `
