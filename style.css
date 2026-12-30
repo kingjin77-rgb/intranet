@@ -1767,3 +1767,14 @@ th { background: var(--surface-2); }
 .news-foot { font-size: calc(12px * var(--fs)); display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-top: 6px; }
 .news-toggle { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .news-toggle input { width: auto; }
+.news-card { padding-top: 10px; padding-bottom: 10px; }
+.news-head { display: flex; align-items: baseline; gap: 8px; width: 100%; background: none; border: 0; padding: 4px 0; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.news-head b { white-space: nowrap; font-size: calc(14px * var(--fs)); }
+.news-top { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: calc(13px * var(--fs)); }
+.news-more { white-space: nowrap; color: var(--primary); font-size: calc(12.5px * var(--fs)); }
+#newsBody { margin-top: 8px; }
+
+/* 홈 바로가기 (v9.7.2) */
+.quick { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.quick a { padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font-size: calc(13.5px * var(--fs)); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.quick a:hover { border-color: var(--primary); color: var(--primary); }

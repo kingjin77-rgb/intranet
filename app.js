@@ -6,7 +6,7 @@
   const sb = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
 
   // 배포할 때마다 version.json 과 함께 올린다. 다르면 "새 버전" 안내를 띄운다.
-  const APP_VERSION = '9.7.1';
+  const APP_VERSION = '9.7.2';
 
   const STATUS_LABEL = { pending: '컨펌중', approved: '컨펌완료', rejected: '반려', none: '공유' };
 
@@ -224,7 +224,7 @@
   const NAV = [
     ['home.html', '🏠', '홈'], ['my.html', '내방', '내 사무실'], ['chat.html', '💬', '채팅', 'chat'], ['index.html', '📄', '문서함'], ['cases.html', '⚖️', '사건'],
     ['tasks.html', '📌', '업무'], ['calendar.html', '📅', '일정'], ['consults.html', '📞', '상담'], ['letters.html', '공문', '공문대장'], ['notices.html', '📢', '공지'],
-    ['library.html', '📁', '자료실'], ['office.html', '🕘', '근태·예약'], ['ai.html', 'AI', 'AI 도우미'],
+    ['library.html', '📁', '자료실'], ['office.html', '🕘', '근태·결재'], ['ai.html', 'AI', 'AI 도우미'],
   ];
   let myProfile = null;
   function renderHeader(profile) {
