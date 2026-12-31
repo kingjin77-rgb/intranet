@@ -54,6 +54,51 @@ function requireKey(): string {
   return key;
 }
 
+/**
+ * DB 중계. DART 서버는 이 서버(Edge Function)의 보안 연결 방식을 받아 주지 않아, DB 함수 dart_relay 가 대신 부른다.
+ * 인증키는 DB 안에서 붙으므로 여기서는 보내지 않는다. 글자로 된 답(JSON)만 받을 수 있고 ZIP 은 받지 못한다.
+ */
+const relayBase = (): { base: string; role: string } | undefined => {
+  if (env("DART_DIRECT") === "1") return undefined;
+  const base = env("SUPABASE_URL"), role = env("SUPABASE_SERVICE_ROLE_KEY");
+  return base && role ? { base, role } : undefined;
+};
+async function relayFetch(via: { base: string; role: string }, path: string, params: Record<string, string | undefined>, signal: AbortSignal): Promise<Response> {
+  const clean: Record<string, string> = {};
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") clean[k] = v;
+  const res = await fetch(`${via.base}/rest/v1/rpc/dart_relay`, {
+    method: "POST",
+    headers: { apikey: via.role, authorization: `Bearer ${via.role}`, "content-type": "application/json" },
+    body: JSON.stringify({ p_path: path, p_params: clean }),
+    signal,
+  });
+  if (!res.ok) { await res.body?.cancel(); throw new Error("relay"); }
+  const j = (await res.json()) as { status?: number; type?: string; b64?: string; error?: string };
+  if (j.error === "NO_KEY") throw new DartError("NO_KEY", "DART 인증키가 아직 서버에 입력되지 않았습니다.");
+  if (!j.status) {
+    if (!path.endsWith(".json")) throw new DartError("UNSUPPORTED", "이 서버에서는 DART의 ZIP 자료(공시서류 원문)를 받을 수 없습니다. 접수번호로 DART 화면 주소(https://dart.fss.or.kr/dsaf001/main.do?rcpNo=접수번호)를 안내해 주세요.");
+    throw new Error("relay");
+  }
+  const bin = atob(j.b64 ?? "");
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Response(bytes, { status: j.status, headers: { "content-type": j.type ?? "application/json" } });
+}
+
+/** 회사 목록을 저장소(Storage)에서 읽는다. 없으면 undefined */
+async function corpsFromStorage(signal?: AbortSignal): Promise<Corp[] | undefined> {
+  const via = relayBase();
+  if (!via) return undefined;
+  try {
+    const res = await fetch(`${via.base}/storage/v1/object/${CORP_FILE}`, { headers: { apikey: via.role, authorization: `Bearer ${via.role}` }, signal });
+    if (!res.ok) { await res.body?.cancel(); return undefined; }
+    const rows = (await res.json()) as string[][];
+    return rows.filter((r) => r?.[0]).map((r) => ({ corp_code: r[0], corp_name: r[1] ?? "", corp_eng_name: r[2] ?? "", stock_code: r[3] ?? "", modify_date: r[4] ?? "" }));
+  } catch { return undefined; }
+}
+/** 회사 목록 파일 위치 (버킷/경로). [고유번호, 회사명, 영문명, 종목코드, 변경일] 줄의 JSON 배열 */
+const CORP_FILE = "server/dart/corps.json";
+
 /** 실제 HTTP 호출. 오류 문구에 주소(=인증키 포함)가 섞이지 않도록 여기서 모두 걸러냅니다. */
 async function dartFetch(path: string, params: Record<string, string | undefined>, signal?: AbortSignal): Promise<Response> {
   const url = new URL(`${BASE_URL()}/${path}`);
@@ -64,10 +109,13 @@ async function dartFetch(path: string, params: Record<string, string | undefined
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const timeout = AbortSignal.timeout(timeoutMs());
-      const res = await fetch(url, {
-        headers: { "User-Agent": "Mozilla/5.0 (compatible; dart-mcp-server/1.0)", Accept: "application/json, application/xml, application/zip, */*" },
-        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-      });
+      const via = relayBase();
+      const res = via
+        ? await relayFetch(via, path, params, signal ? AbortSignal.any([signal, timeout]) : timeout)
+        : await fetch(url, {
+          headers: { "User-Agent": "Mozilla/5.0 (compatible; dart-mcp-server/1.0)", Accept: "application/json, application/xml, application/zip, */*" },
+          signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+        });
       if (res.status >= 500) {
         lastReason = `HTTP ${res.status}`;
         await res.body?.cancel();
@@ -164,6 +212,11 @@ async function loadCorps(signal?: AbortSignal) {
   if (corpCache && Date.now() - corpCache.at < CORP_CACHE_MS) return corpCache;
   corpLoading ??= (async () => {
     try {
+      const stored = await corpsFromStorage(signal);
+      if (stored?.length) {
+        corpCache = { at: Date.now(), corps: stored, norm: stored.map((c) => normalizeName(c.corp_name)) };
+        return corpCache;
+      }
       const zip = await dartZip("corpCode.xml", {}, signal);
       const files = unzipSync(zip);
       const first = Object.keys(files)[0];
