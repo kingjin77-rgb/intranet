@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=9.13.0">
+<link rel="stylesheet" href="style.css?v=9.14.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=9.13.0"></script>
-<script src="app.js?v=9.13.0"></script>
-<script src="xmas.js?v=9.13.0"></script>
+<script src="config.js?v=9.14.0"></script>
+<script src="app.js?v=9.14.0"></script>
+<script src="xmas.js?v=9.14.0"></script>
 </head>
 <body>
 <main class="container">
@@ -176,7 +176,7 @@
   tabs.onclick = (e) => { const b = e.target.closest('.tab'); if (b) show(b.dataset.tab); };
   if (['leave', 'book'].includes(location.hash.slice(1))) show(location.hash.slice(1));
   // 결재 양식: 따로 불러온다. DB 업데이트 전이면 탭이 숨겨진 채로 남는다
-  App.loadScript('forms.js?v=9.13.0').then(() => window.JLForms.init({ sb, me, people, admin, esc, toast, errMsg }))
+  App.loadScript('forms.js?v=9.14.0').then(() => window.JLForms.init({ sb, me, people, admin, esc, toast, errMsg }))
     .then((ok) => { if (ok && location.hash === '#forms') show('forms'); }).catch(() => {});
 
   // ===== 출퇴근 =====

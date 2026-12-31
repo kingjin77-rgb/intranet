@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=9.13.0">
+<link rel="stylesheet" href="style.css?v=9.14.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=9.13.0"></script>
-<script src="app.js?v=9.13.0"></script>
-<script src="xmas.js?v=9.13.0"></script>
+<script src="config.js?v=9.14.0"></script>
+<script src="app.js?v=9.14.0"></script>
+<script src="xmas.js?v=9.14.0"></script>
 </head>
 <body>
 <main class="container">
@@ -98,7 +98,7 @@
 
   // ───────────── 주소 → 법정동 코드 (data/bdong.txt, 처음 쓸 때 한 번만 받는다) ─────────────
   let _dongs;
-  const loadDongs = () => _dongs || (_dongs = fetch('data/bdong.txt?v=9.13.0').then(r => { if (!r.ok) throw new Error('법정동 목록을 받지 못했습니다'); return r.text(); })
+  const loadDongs = () => _dongs || (_dongs = fetch('data/bdong.txt?v=9.14.0').then(r => { if (!r.ok) throw new Error('법정동 목록을 받지 못했습니다'); return r.text(); })
     .then(t => t.split('\n').filter(Boolean).map(l => { const i = l.indexOf('\t'); const name = l.slice(i + 1); return { code: l.slice(0, i), name, parts: name.split(' ') }; }))
     .catch((e) => { _dongs = null; throw e; }));
   // 글자 조각이 주소의 각 마디와 차례대로 맞는지: "강남" → 강남구, "서울" → 서울특별시. 마지막 조각은 주소의 마지막 마디여야 한다.

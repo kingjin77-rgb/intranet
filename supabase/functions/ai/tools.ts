@@ -11,13 +11,36 @@ const FETCH_TIMEOUT_MS = 12_000;
 // ─────────────────────────────────
 
 export type ToolCfg = { law: boolean; data: boolean };
-export type ToolKeys = { lawOc: string; dataKey: string };
+export type ToolKeys = { lawOc: string; dataKey: string; govSecret?: string };
+
+/** 법정동 코드 목록 (인트라넷에 올려 둔 공개 자료). 처음 쓸 때 한 번 받아 둔다 */
+const BDONG_URL = 'https://kingjin77-rgb.github.io/intranet/data/bdong.txt';
+/** 주소 검색 결과 최대 줄 수 */
+const ADDR_MAX = 15;
+let bdong: Promise<{ code: string; name: string; parts: string[] }[]> | undefined;
+const loadBdong = () => bdong ??= fetch(BDONG_URL, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }).then((r) => { if (!r.ok) throw new Error('법정동 목록을 받지 못했습니다'); return r.text(); })
+  .then((t) => t.split('\n').filter(Boolean).map((l) => { const i = l.indexOf('\t'); const name = l.slice(i + 1); return { code: l.slice(0, i), name, parts: name.split(' ') }; }))
+  .catch((e) => { bdong = undefined; throw e; });
+/** gov.html 과 같은 맞춤법: 조각이 주소 마디와 차례대로 맞고, 마지막 조각은 마지막 마디여야 한다 */
+export function matchDongs(list: { code: string; name: string; parts: string[] }[], text: string) {
+  const hit = (part: string, tok: string) => part === tok || (part.startsWith(tok) && part.length - tok.length <= 3);
+  const toks = text.trim().split(/\s+/).filter(Boolean);
+  if (!toks.length) return [];
+  return list.filter((d) => {
+    if (!hit(d.parts[d.parts.length - 1], toks[toks.length - 1])) return false;
+    let i = 0;
+    for (const t of toks.slice(0, -1)) { while (i < d.parts.length - 1 && !hit(d.parts[i], t)) i++; if (i >= d.parts.length - 1) return false; i++; }
+    return true;
+  });
+}
 
 const clip = (s: string) => (s.length > MAX_RESULT_CHARS ? s.slice(0, MAX_RESULT_CHARS) + '\n…(길어서 잘림)' : s);
 
 async function getText(url: string): Promise<string> {
-  const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), headers: { accept: 'application/json, text/xml, */*' } });
-  const text = await res.text();
+  // 연결 오류 글에는 주소(키 포함)가 들어갈 수 있어 그대로 내보내지 않는다
+  let res: Response, text: string;
+  try { res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), headers: { accept: 'application/json, text/xml, */*' } }); text = await res.text(); }
+  catch { throw new Error('바깥 서버에 연결하지 못했습니다'); }
   if (!res.ok) throw new Error(`HTTP ${res.status}: ${text.slice(0, 300)}`);
   return text;
 }
@@ -55,6 +78,31 @@ export function toolDefs(cfg: ToolCfg) {
     });
   }
   if (cfg.data) {
+    defs.push({
+      name: 'addr_code',
+      description: '주소(시군구·읍면동 이름)를 법정동 코드로 바꾼다. 실거래가(apt_trades 의 lawd_cd = 코드 앞 5자리), 건축물대장(시군구코드 = 앞 5자리, 법정동코드 = 뒤 5자리), 토지(land_info)를 조회하기 전에 코드를 모르면 먼저 부른다. 코드를 짐작해서 쓰지 않는다.',
+      eager_input_streaming: true,
+      input_schema: {
+        type: 'object',
+        properties: { query: { type: 'string', description: '구·동 이름. 예: 강남구 개포동, 분당구 정자동, 남양주시 (번지는 넣지 않는다)' } },
+        required: ['query'],
+      },
+    });
+    defs.push({
+      name: 'land_info',
+      description: '필지 하나의 토지 특성(지목·면적·용도지역·이용상황·도로접면)과 연도별 개별공시지가(원/㎡)를 국토교통부 자료(브이월드)에서 받는다. 소유자 정보는 없다.',
+      eager_input_streaming: true,
+      input_schema: {
+        type: 'object',
+        properties: {
+          bdong_code: { type: 'string', description: '법정동 코드 10자리 (addr_code 결과)' },
+          bun: { type: 'string', description: '본번. 예: 12' },
+          ji: { type: 'string', description: '부번. 없으면 0' },
+          san: { type: 'boolean', description: '산 번지이면 true' },
+        },
+        required: ['bdong_code', 'bun'],
+      },
+    });
     defs.push({
       name: 'apt_trades',
       description: '국토교통부 아파트 매매 실거래가(공공데이터포털). 시군구와 계약 연월로 그 달의 거래 목록을 받는다.',
@@ -111,6 +159,30 @@ export async function runTool(name: string, input: Record<string, unknown>, keys
     u.search = new URLSearchParams(p).toString();
     return clip(await getText(u.toString()));
   }
+  if (name === 'addr_code') {
+    const query = str(input.query, 60);
+    if (!query) throw new Error('query 가 필요합니다');
+    const found = matchDongs(await loadBdong(), query.replace(/\s*(산\s*)?\d[\d-]*\s*(번지)?$/, ''));
+    if (!found.length) return '그런 동(지역)을 찾지 못했습니다. "구 이름 + 동 이름"으로 다시 찾아 보세요.';
+    return `${found.length}곳${found.length > ADDR_MAX ? ` (앞의 ${ADDR_MAX}곳만. 구 이름을 함께 넣어 좁히세요)` : ''}\n` + found.slice(0, ADDR_MAX).map((d) => `${d.code}\t${d.name}`).join('\n')
+      + (found.length > 1 ? '\n같은 이름이 여러 곳이면 어느 곳인지 사용자에게 물어보세요.' : '');
+  }
+  if (name === 'land_info') {
+    const code = str(input.bdong_code, 10), bun = String(input.bun ?? '').trim(), ji = String(input.ji ?? '0').trim() || '0';
+    if (!code || !/^\d{10}$/.test(code)) throw new Error('bdong_code 는 숫자 10자리');
+    if (!/^\d{1,4}$/.test(bun) || !/^\d{1,4}$/.test(ji)) throw new Error('bun·ji 는 숫자 1~4자리');
+    if (!keys.govSecret) throw new Error('토지 조회를 쓸 수 없습니다');
+    // 브이월드는 국내에서만 받아 주므로, 서울 지역에서 도는 행정정보 함수(gov)에 맡긴다
+    let res: Response, text: string;
+    try {
+      res = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/gov`, { method: 'POST', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS * 2),
+        headers: { 'content-type': 'application/json', 'x-push-secret': keys.govSecret, 'x-region': 'ap-northeast-2' },
+        body: JSON.stringify({ action: 'land', pnu: code + (input.san === true ? '2' : '1') + bun.padStart(4, '0') + ji.padStart(4, '0') }) });
+      text = await res.text();
+    } catch { throw new Error('토지 자료 서버에 연결하지 못했습니다'); }
+    if (!res.ok) throw new Error(text.slice(0, 200));
+    return clip(text);
+  }
   if (name === 'apt_trades') {
     const lawd = str(input.lawd_cd, 5), ymd = str(input.deal_ymd, 6);
     if (!lawd || !/^\d{5}$/.test(lawd)) throw new Error('lawd_cd 는 숫자 5자리');
@@ -142,6 +214,8 @@ export function toolLabel(name: string): string {
   if (name === 'jl_search') return '사내 자료 찾는 중…';
   if (name === 'jl_read') return '사내 자료 읽는 중…';
   if (name === 'jl_agenda') return '내 업무 현황 보는 중…';
+  if (name === 'addr_code') return '📍 주소 코드 찾는 중…';
+  if (name === 'land_info') return '🗺️ 토지·공시지가 조회 중…';
   if (name === 'apt_trades') return '🏠 실거래가 조회 중…';
   if (name === 'apt_subscriptions') return '🏗️ 청약 공고 조회 중…';
   if (/bldg|건축|building/i.test(name)) return '🏢 건축물대장 조회 중…';

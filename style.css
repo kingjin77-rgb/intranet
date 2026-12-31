@@ -1839,3 +1839,22 @@ body.sales-open { overflow: hidden; }
 .gov-form input[type=month], .gov-form select { height: 40px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; }
 .gov-cancel td { color: var(--text-muted); text-decoration: line-through; } .gov-cancel .badge { text-decoration: none; }
 @media (max-width: 599px) { .gov-form-wrap #tradeQ { flex: 1 1 100%; } }
+
+/* 홈: 내 할 일 요약 (한 줄 칩) */
+.todo { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; min-height: 36px; }
+.todo-chip { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); color: var(--text); text-decoration: none; font-size: calc(13.5px * var(--fs)); white-space: nowrap; }
+.todo-chip:hover { border-color: var(--primary); }
+.todo-chip b { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--primary); color: var(--surface); font-size: calc(12px * var(--fs)); line-height: 20px; text-align: center; }
+.todo-chip.hot { border-color: var(--bad, #c0392b); } .todo-chip.hot b { background: var(--bad, #c0392b); color: #fff; }
+.todo-chip small { color: var(--bad, #c0392b); font-size: calc(11.5px * var(--fs)); }
+.todo-none { color: var(--text-muted); font-size: calc(13px * var(--fs)); line-height: 36px; }
+@media (max-width: 899px) { .todo { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -12px; padding-right: 12px; } .todo::-webkit-scrollbar { display: none; } .todo-chip { flex: none; } }
+
+/* 주소록 */
+.ppl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.ppl-bar input[type=search] { flex: 1 1 180px; min-width: 0; margin: 0; }
+.ppl-on { flex: none; font-size: calc(11.5px * var(--fs)); color: var(--ok, #2b8a3e); }
+.ppl-on::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 50%; background: currentColor; }
+.ppl-name { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; }
+.ppl-table td { vertical-align: middle; }
+.ppl-modal { max-width: 420px; } .ppl-modal label { display: block; margin-bottom: 10px; } .ppl-modal .btn-row { flex-wrap: wrap; }
