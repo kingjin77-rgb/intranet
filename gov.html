@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=9.11.0">
+<link rel="stylesheet" href="style.css?v=9.12.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=9.11.0"></script>
-<script src="app.js?v=9.11.0"></script>
-<script src="xmas.js?v=9.11.0"></script>
+<script src="config.js?v=9.12.0"></script>
+<script src="app.js?v=9.12.0"></script>
+<script src="xmas.js?v=9.12.0"></script>
 </head>
 <body>
 <main class="container">
@@ -39,9 +39,26 @@
     <div id="lawOut"></div>
   </section>
 
-  <section class="card" data-pane="bldg" hidden><div class="gov-wait" data-need="data"></div></section>
-  <section class="card" data-pane="trade" hidden><div class="gov-wait" data-need="data"></div></section>
-  <section class="card" data-pane="land" hidden><div class="gov-wait" data-need="data"></div></section>
+  <section class="card" data-pane="bldg" hidden>
+    <form id="bldgForm" class="gov-form">
+      <input type="search" id="bldgQ" maxlength="80" placeholder="예) 강남구 개포동 12  ·  분당구 정자동 110-1" required>
+      <button class="btn" type="submit">조회</button>
+    </form>
+    <p class="muted">동 이름과 번지(지번)를 넣어 주세요. 국토교통부 건축물대장 자료이며, 소유자 정보는 나오지 않습니다.</p>
+    <div id="bldgOut"></div>
+  </section>
+  <section class="card" data-pane="trade" hidden>
+    <form id="tradeForm" class="gov-form gov-form-wrap">
+      <input type="search" id="tradeQ" maxlength="60" placeholder="지역: 예) 강남구  ·  개포동" required>
+      <input type="month" id="tradeYm" aria-label="계약 년월" required>
+      <select id="tradeKind" aria-label="거래 종류"><option value="trade">매매</option><option value="rent">전월세</option></select>
+      <input type="search" id="tradeName" maxlength="40" placeholder="단지명 (선택)">
+      <button class="btn" type="submit">조회</button>
+    </form>
+    <p class="muted">국토교통부 실거래가 자료입니다. 한 달 치를 보여 주며, 신고가 늦게 올라오는 거래는 나중에 추가됩니다.</p>
+    <div id="tradeOut"></div>
+  </section>
+  <section class="card" data-pane="land" hidden><div class="gov-wait"></div></section>
 </main>
 <script>
 (async () => {
@@ -66,15 +83,97 @@
   document.getElementById('govTabs').addEventListener('click', (e) => { const b = e.target.closest('.tab'); if (b) { show(b.dataset.tab); history.replaceState(null, '', '#' + b.dataset.tab); } });
   if (['law', 'bldg', 'trade', 'land'].includes(location.hash.slice(1))) show(location.hash.slice(1));
 
-  // 아직 키가 없는 조회: 무엇이 필요한지 알려 준다
-  const waitMsg = `<p><b>공공데이터포털 키가 들어오면 켜집니다.</b></p>
-    <p class="muted">data.go.kr 에서 인증키를 받고 아래 자료에 "활용신청"을 한 뒤, ${me.role === 'admin' ? '<a href="admin.html">직원관리 → AI·API 키</a>의 "공공데이터포털 키" 칸에 넣어 주세요.' : '관리자가 키를 넣으면 바로 쓸 수 있습니다.'}</p>
-    <ul class="muted gov-need"><li>국토교통부 건축HUB 건축물대장정보 서비스</li><li>국토교통부 아파트 매매·전월세 실거래가 자료</li><li>국토교통부 개별공시지가·토지특성 정보</li><li>행정안전부 행정표준코드 법정동코드</li></ul>`;
-  document.querySelectorAll('.gov-wait').forEach(d => { d.innerHTML = waitMsg; });
+  // 토지·공시지가: 국토부가 이 자료를 브이월드로 옮겨서 키가 따로 필요하다
+  document.querySelectorAll('.gov-wait').forEach(d => { d.innerHTML = `<p><b>토지·공시지가는 브이월드 키가 따로 필요합니다.</b></p>
+    <p class="muted">국토교통부가 개별공시지가·토지특성 자료를 브이월드(vworld.kr)로 옮겨, 공공데이터포털 키로는 조회되지 않습니다. 브이월드 인증키가 생기면 이 탭을 열겠습니다.</p>`; });
   gov({ action: 'status' }).then((s) => {
     if (!s.law) document.getElementById('lawNote').textContent = '국가법령정보 키가 없어 검색할 수 없습니다. 관리자에게 알려 주세요.';
-    if (s.data) document.querySelectorAll('.gov-wait').forEach(d => { d.innerHTML = '<p class="muted">키가 등록됐습니다. 이 조회 화면은 곧 열립니다.</p>'; });
+    if (!s.data) ['bldgOut', 'tradeOut'].forEach(id => { document.getElementById(id).innerHTML = '<p class="muted">공공데이터포털 키가 없어 조회할 수 없습니다. 관리자에게 알려 주세요.</p>'; });
   }).catch(() => {});
+
+  // ───────────── 주소 → 법정동 코드 (data/bdong.txt, 처음 쓸 때 한 번만 받는다) ─────────────
+  let _dongs;
+  const loadDongs = () => _dongs || (_dongs = fetch('data/bdong.txt?v=9.12.0').then(r => { if (!r.ok) throw new Error('법정동 목록을 받지 못했습니다'); return r.text(); })
+    .then(t => t.split('\n').filter(Boolean).map(l => { const i = l.indexOf('\t'); const name = l.slice(i + 1); return { code: l.slice(0, i), name, parts: name.split(' ') }; }))
+    .catch((e) => { _dongs = null; throw e; }));
+  // 글자 조각이 주소의 각 마디와 차례대로 맞는지: "강남" → 강남구, "서울" → 서울특별시. 마지막 조각은 주소의 마지막 마디여야 한다.
+  const hit = (part, tok) => part === tok || part.startsWith(tok) && part.length - tok.length <= 3;
+  function findDongs(text, wantDong) {
+    const toks = text.trim().split(/\s+/).filter(Boolean); if (!toks.length) return [];
+    return _dongsNow.filter((d) => {
+      if (wantDong && d.code.endsWith('00000')) return false;
+      if (!hit(d.parts[d.parts.length - 1], toks[toks.length - 1])) return false;
+      let i = 0; for (const t of toks.slice(0, -1)) { while (i < d.parts.length - 1 && !hit(d.parts[i], t)) i++; if (i >= d.parts.length - 1) return false; i++; }
+      return true; });
+  }
+  let _dongsNow = [];
+  // 후보가 여럿이면 고르게 한다
+  function choose(box, cands, pick) {
+    if (!cands.length) { box.innerHTML = '<p class="muted">그런 동(지역)을 찾지 못했습니다. "구 이름 + 동 이름"으로 넣어 보세요.</p>'; return; }
+    if (cands.length === 1) return pick(cands[0]);
+    const list = cands.slice(0, 30);
+    box.innerHTML = `<p class="muted">같은 이름이 ${cands.length}곳 있습니다. 하나를 골라 주세요.${cands.length > 30 ? ' (앞의 30곳만 보입니다. 구 이름을 함께 넣어 주세요.)' : ''}</p>
+      <div class="gov-pick">${list.map((c, i) => `<button type="button" class="btn" data-i="${i}">${esc(c.name)}</button>`).join('')}</div>`;
+    box.querySelector('.gov-pick').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) pick(list[Number(b.dataset.i)]); });
+  }
+  const n1 = (v) => Number(v || 0).toLocaleString('ko-KR', { maximumFractionDigits: 2 });
+  const area = (v) => v ? `${n1(v)}㎡ <small class="muted">(${n1(v / 3.3058)}평)</small>` : '-';
+  const won = (man) => { man = Math.round(Number(man || 0)); if (!man) return '-'; const uk = Math.floor(man / 10000), rest = man % 10000; return (uk ? `${uk.toLocaleString()}억` : '') + (rest ? `${uk ? ' ' : ''}${rest.toLocaleString()}만` : '') + '원'; };
+
+  // ───────────── 건축물대장 ─────────────
+  const bOut = document.getElementById('bldgOut');
+  document.getElementById('bldgForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const m = document.getElementById('bldgQ').value.trim().match(/^(.+?)\s*(산)?\s*(\d{1,4})(?:\s*-\s*(\d{1,4}))?\s*(?:번지)?$/);
+    if (!m) return App.toast('동 이름 뒤에 번지를 넣어 주세요. 예) 개포동 12', true);
+    bOut.innerHTML = '<p class="muted">찾는 중…</p>';
+    try { _dongsNow = await loadDongs(); } catch (err) { bOut.innerHTML = `<p class="bad-text">${esc(err.message)}</p>`; return; }
+    choose(bOut, findDongs(m[1], true), async (d) => {
+      bOut.innerHTML = '<p class="muted">건축물대장을 불러오는 중…</p>';
+      try {
+        const r = await gov({ action: 'bldg', sigungu: d.code.slice(0, 5), bjdong: d.code.slice(5), bun: m[3], ji: m[4] || '0', san: !!m[2] });
+        const lot = `${d.name} ${m[2] ? '산 ' : ''}${m[3]}${m[4] ? '-' + m[4] : ''}`;
+        if (!r.recap && !r.titles.length) { bOut.innerHTML = `<p class="muted"><b>${esc(lot)}</b> 에 등록된 건축물대장이 없습니다. 번지를 다시 확인해 주세요.</p>`; return; }
+        const row = (k, v) => v && v !== '-' ? `<tr><th>${k}</th><td>${v}</td></tr>` : '';
+        const c = r.recap;
+        bOut.innerHTML = `<h3 class="gov-h">${esc(lot)}</h3>` + (c ? `<h4>총괄표제부${c.name ? ' · ' + esc(c.name) : ''}</h4><table class="gov-table"><tbody>
+          ${row('도로명 주소', esc(c.road))}${row('주용도', esc([c.purpose, c.etc].filter(Boolean).join(' · ')))}${row('대지면적', area(c.platArea))}${row('건축면적', area(c.archArea))}${row('연면적', area(c.totArea))}
+          ${row('건폐율', c.bcRat ? n1(c.bcRat) + '%' : '')}${row('용적률', c.vlRat ? n1(c.vlRat) + '%' : '')}${row('세대수', c.hhld ? n1(c.hhld) + '세대' : '')}${row('건물 수', c.bldCnt ? `주 ${n1(c.bldCnt)}동${c.atchCnt ? ' · 부속 ' + n1(c.atchCnt) + '동' : ''}` : '')}
+          ${row('주차', c.parking ? n1(c.parking) + '대' : '')}${row('사용승인일', esc(c.useApr))}</tbody></table>` : '')
+          + (r.titles.length ? `<h4>동별 표제부 <span class="count">${r.titles.length}${r.total > r.titles.length ? ' / ' + r.total : ''}</span></h4>
+          <div class="gov-scroll"><table class="gov-table gov-list"><thead><tr><th>건물·동</th><th>구분</th><th>용도</th><th>구조</th><th>층수</th><th>세대</th><th>연면적</th><th>건폐율</th><th>용적률</th><th>사용승인</th></tr></thead><tbody>
+          ${r.titles.map(t => `<tr><td>${esc([t.name, t.dong].filter(Boolean).join(' ')) || '-'}</td><td>${esc(t.kind)}</td><td>${esc(t.etc || t.purpose)}</td><td>${esc(t.struct)}</td>
+            <td>지상 ${n1(t.up)}${t.down ? ' / 지하 ' + n1(t.down) : ''}</td><td>${t.hhld ? n1(t.hhld) : '-'}</td><td>${t.totArea ? n1(t.totArea) + '㎡' : '-'}</td><td>${t.bcRat ? n1(t.bcRat) + '%' : '-'}</td><td>${t.vlRat ? n1(t.vlRat) + '%' : '-'}</td><td>${esc(t.useApr) || '-'}</td></tr>`).join('')}
+          </tbody></table></div>` : '');
+      } catch (err) { bOut.innerHTML = `<p class="bad-text">${esc(err.message)}</p>`; }
+    });
+  });
+
+  // ───────────── 아파트 실거래가 ─────────────
+  const tOut = document.getElementById('tradeOut'), ymEl = document.getElementById('tradeYm');
+  { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); ymEl.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; ymEl.max = new Date().toISOString().slice(0, 7); }
+  document.getElementById('tradeForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const q = document.getElementById('tradeQ').value.trim(), ym = ymEl.value.replace('-', ''), kind = document.getElementById('tradeKind').value, name = document.getElementById('tradeName').value.trim();
+    if (!/^\d{6}$/.test(ym)) return App.toast('년월을 골라 주세요.', true);
+    tOut.innerHTML = '<p class="muted">찾는 중…</p>';
+    try { _dongsNow = await loadDongs(); } catch (err) { tOut.innerHTML = `<p class="bad-text">${esc(err.message)}</p>`; return; }
+    choose(tOut, findDongs(q, false), async (d) => {
+      tOut.innerHTML = '<p class="muted">실거래가를 불러오는 중…</p>';
+      const isGu = d.code.endsWith('00000');
+      try {
+        const r = await gov({ action: 'trade', lawd: d.code.slice(0, 5), ym, kind, dong: isGu ? '' : d.parts[d.parts.length - 1], name });
+        const head = `<h3 class="gov-h">${esc(d.name)} · ${ym.slice(0, 4)}년 ${Number(ym.slice(4))}월 · ${kind === 'rent' ? '전월세' : '매매'}</h3>`;
+        if (!r.rows.length) { tOut.innerHTML = head + `<p class="muted">조건에 맞는 거래가 없습니다. (이 달 ${isGu ? '' : '구 전체 '}신고 ${n1(r.total)}건)</p>`; return; }
+        tOut.innerHTML = head + `<p class="muted gov-count">${n1(r.matched)}건${r.matched > r.rows.length ? ` 중 최근 ${r.rows.length}건` : ''}${r.loaded < r.total ? ` · 이 달 신고 ${n1(r.total)}건 중 ${n1(r.loaded)}건까지 살폈습니다` : ''}</p>
+          <div class="gov-scroll"><table class="gov-table gov-list"><thead><tr><th>계약일</th><th>단지</th><th>동</th><th>전용면적</th><th>층</th><th>${kind === 'rent' ? '보증금 / 월세' : '거래금액'}</th><th>${kind === 'rent' ? '계약' : '방식'}</th><th>준공</th></tr></thead><tbody>
+          ${r.rows.map(x => `<tr${x.canceled ? ' class="gov-cancel"' : ''}><td>${esc(x.date)}</td><td>${esc(x.name)}</td><td>${esc(x.dong)}</td><td>${n1(x.area)}㎡</td><td>${n1(x.floor)}</td>
+            <td><b>${kind === 'rent' ? won(x.deposit) + (x.monthly ? ' / 월 ' + n1(x.monthly) + '만' : '') : won(x.amount)}</b>${x.canceled ? ' <span class="badge none">해제</span>' : ''}</td>
+            <td>${esc(kind === 'rent' ? (x.monthly ? '월세' : '전세') + (x.contract ? ' · ' + x.contract : '') : x.how)}</td><td>${x.built || '-'}</td></tr>`).join('')}
+          </tbody></table></div>`;
+      } catch (err) { tOut.innerHTML = `<p class="bad-text">${esc(err.message)}</p>`; }
+    });
+  });
 
   // 법령·판례 검색
   const out = document.getElementById('lawOut');

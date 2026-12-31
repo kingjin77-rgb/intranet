@@ -9,7 +9,8 @@
 //
 //   키는 DB 의 ai_keys 표(서버 전용)에서 읽는다. 키 값은 화면으로 내보내지 않는다.
 //   로그인 확인은 함수 안에서 한다 (verify_jwt=false 로 배포).
-//   ※ 건축물대장·실거래가·토지는 공공데이터포털 키(DATA_GO_KR_KEY)가 들어오면 이어서 붙인다.
+//   bldg  : 건축물대장 (총괄표제부 + 동별 표제부)  /  trade : 아파트 매매·전월세 실거래가 (한 달 치)
+//   ※ 토지·공시지가는 브이월드 키가 따로 필요해 아직 없다.
 // =====================================================================
 import { createClient } from 'npm:@supabase/supabase-js@2.117.3';
 
@@ -53,8 +54,9 @@ async function allowed(req: Request): Promise<boolean> {
 }
 
 async function getJson(url: string): Promise<Record<string, unknown>> {
-  const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), headers: { accept: 'application/json' } });
-  const text = await res.text();
+  let res: Response, text: string;
+  try { res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), headers: { accept: 'application/json' } }); text = await res.text(); }
+  catch { throw new Error('바깥 서버에 연결하지 못했습니다. 잠시 뒤 다시 해 주세요'); }
   if (!res.ok) throw new Error(`바깥 서버가 ${res.status} 로 답했습니다`);
   try { return JSON.parse(text); } catch { throw new Error('바깥 서버가 알 수 없는 형식으로 답했습니다'); }
 }
@@ -84,6 +86,57 @@ export function shapeLaw(target: string, j: Record<string, unknown>) {
     date: ymd(r['회신일자']), link: `https://www.law.go.kr/expcInfo.do?expcSeq=${encodeURIComponent(txt(r['법령해석례일련번호'], 20))}` })) };
 }
 
+// ───────────── 공공데이터포털 (건축물대장 · 아파트 실거래가) ─────────────
+const DATA_BASE = 'https://apis.data.go.kr/1613000';
+const BLDG_ROWS = 100;        // 건축물대장 표제부(동) 최대 줄 수
+const TRADE_PAGE = 1000;      // 실거래가 한 번에 받는 줄 수
+const TRADE_MAX_PAGES = 3;    // 한 달 치를 최대 몇 번 나눠 받을지
+const TRADE_SHOW = 300;       // 화면에 내려 주는 최대 줄 수
+
+/** 공공데이터포털 호출. 키는 주소에만 붙고 오류 글에는 넣지 않는다 */
+async function dataGet(path: string, key: string, params: Record<string, string>) {
+  const u = new URL(`${DATA_BASE}/${path}`);
+  u.search = new URLSearchParams({ ...params, _type: 'json', serviceKey: key }).toString();
+  // 연결 오류 글에는 주소(키 포함)가 들어갈 수 있어 그대로 내보내지 않는다
+  let res: Response, text: string;
+  try { res = await fetch(u.toString(), { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), headers: { accept: 'application/json' } }); text = await res.text(); }
+  catch { throw new Error('공공데이터포털에 연결하지 못했습니다. 잠시 뒤 다시 해 주세요'); }
+  let j: Record<string, unknown>;
+  try { j = JSON.parse(text); } catch {
+    if (/SERVICE_KEY_IS_NOT_REGISTERED|등록되지 않은/.test(text)) throw new Error('이 자료는 공공데이터포털에서 활용신청이 되어 있지 않습니다');
+    if (/LIMITED_NUMBER_OF_SERVICE_REQUESTS|초과/.test(text)) throw new Error('오늘 조회 한도를 넘었습니다. 내일 다시 해 주세요');
+    throw new Error(`공공데이터포털이 답하지 못했습니다 (${res.status})`);
+  }
+  const r = (j.response ?? {}) as Record<string, unknown>;
+  const head = (r.header ?? {}) as Record<string, unknown>, bodyPart = (r.body ?? {}) as Record<string, unknown>;
+  if (!/^0+$/.test(String(head.resultCode ?? ''))) throw new Error(`공공데이터포털: ${txt(head.resultMsg, 80) || '조회하지 못했습니다'}`);
+  const items = bodyPart.items && typeof bodyPart.items === 'object' ? (bodyPart.items as Record<string, unknown>).item : [];
+  return { rows: arr(items), total: Number(bodyPart.totalCount ?? 0) };
+}
+const num = (v: unknown) => { const n = Number(String(v ?? '').replace(/,/g, '')); return Number.isFinite(n) ? n : 0; };
+const pad2 = (v: unknown) => String(v ?? '').padStart(2, '0');
+
+export function shapeBldg(recap: Record<string, unknown>[], titles: Record<string, unknown>[]) {
+  const r = recap[0];
+  return {
+    recap: r ? { name: txt(r.bldNm, 80), addr: txt(r.platPlc, 120), road: txt(r.newPlatPlc, 120), platArea: num(r.platArea), archArea: num(r.archArea), totArea: num(r.totArea),
+      bcRat: num(r.bcRat), vlRat: num(r.vlRat), purpose: txt(r.mainPurpsCdNm, 40), etc: txt(r.etcPurps, 80), hhld: num(r.hhldCnt), bldCnt: num(r.mainBldCnt), atchCnt: num(r.atchBldCnt),
+      parking: num(r.totPkngCnt), useApr: ymd(txt(r.useAprDay, 10)) } : null,
+    titles: titles.map((t) => ({ name: txt(t.bldNm, 80), dong: txt(t.dongNm, 40), kind: txt(t.mainAtchGbCdNm, 20), addr: txt(t.platPlc, 120), road: txt(t.newPlatPlc, 120),
+      struct: txt(t.strctCdNm, 40), roof: txt(t.roofCdNm, 30), purpose: txt(t.mainPurpsCdNm, 40), etc: txt(t.etcPurps, 80), hhld: num(t.hhldCnt), up: num(t.grndFlrCnt), down: num(t.ugrndFlrCnt),
+      platArea: num(t.platArea), archArea: num(t.archArea), totArea: num(t.totArea), bcRat: num(t.bcRat), vlRat: num(t.vlRat), height: num(t.heit),
+      elev: num(t.rideUseElvtCnt) + num(t.emgenUseElvtCnt), useApr: ymd(txt(t.useAprDay, 10)), permit: ymd(txt(t.pmsDay, 10)), quake: txt(t.rserthqkDsgnApplyYn, 2) === '1' })),
+  };
+}
+export function shapeTrade(kind: string, rows: Record<string, unknown>[]) {
+  return rows.map((r) => ({
+    name: txt(r.aptNm, 80), dong: txt(r.umdNm, 40), jibun: txt(r.jibun, 20), area: num(r.excluUseAr), floor: num(r.floor), built: num(r.buildYear),
+    date: `${txt(r.dealYear, 4)}.${pad2(txt(r.dealMonth, 2))}.${pad2(txt(r.dealDay, 2))}`,
+    ...(kind === 'rent' ? { deposit: num(r.deposit), monthly: num(r.monthlyRent), contract: txt(r.contractType, 10), term: txt(r.contractTerm, 20) }
+      : { amount: num(r.dealAmount), how: txt(r.dealingGbn, 10), canceled: !!txt(r.cdealDay, 10) }),
+  }));
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
@@ -92,6 +145,34 @@ Deno.serve(async (req: Request) => {
   const keys = await loadKeys();
   try {
     if (b.action === 'status') return json({ law: !!keys.lawOc, data: !!keys.dataKey });
+    if (b.action === 'bldg') {
+      if (!keys.dataKey) return json({ error: '공공데이터포털 키가 없습니다' }, 400);
+      const sgg = String(b.sigungu ?? ''), bjd = String(b.bjdong ?? ''), bun = String(b.bun ?? ''), ji = String(b.ji ?? '0') || '0';
+      if (!/^\d{5}$/.test(sgg) || !/^\d{5}$/.test(bjd) || !/^\d{1,4}$/.test(bun) || !/^\d{1,4}$/.test(ji)) return json({ error: '주소(동·번지)를 확인해 주세요' }, 400);
+      const lot = { sigunguCd: sgg, bjdongCd: bjd, platGbCd: b.san ? '1' : '0', bun: bun.padStart(4, '0'), ji: ji.padStart(4, '0'), pageNo: '1' };
+      const [recap, titles] = await Promise.all([
+        dataGet('BldRgstHubService/getBrRecapTitleInfo', keys.dataKey, { ...lot, numOfRows: '1' }),
+        dataGet('BldRgstHubService/getBrTitleInfo', keys.dataKey, { ...lot, numOfRows: String(BLDG_ROWS) })]);
+      return json({ total: titles.total, ...shapeBldg(recap.rows, titles.rows) });
+    }
+    if (b.action === 'trade') {
+      if (!keys.dataKey) return json({ error: '공공데이터포털 키가 없습니다' }, 400);
+      const lawd = String(b.lawd ?? ''), ym = String(b.ym ?? ''), kind = b.kind === 'rent' ? 'rent' : 'trade';
+      if (!/^\d{5}$/.test(lawd) || !/^20\d{2}(0[1-9]|1[0-2])$/.test(ym)) return json({ error: '지역과 년월을 확인해 주세요' }, 400);
+      const path = kind === 'rent' ? 'RTMSDataSvcAptRent/getRTMSDataSvcAptRent' : 'RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev';
+      let all: Record<string, unknown>[] = [], total = 0;
+      for (let page = 1; page <= TRADE_MAX_PAGES; page++) {
+        const r = await dataGet(path, keys.dataKey, { LAWD_CD: lawd, DEAL_YMD: ym, numOfRows: String(TRADE_PAGE), pageNo: String(page) });
+        all = all.concat(r.rows); total = r.total;
+        if (all.length >= total || !r.rows.length) break;
+      }
+      const dong = txt(b.dong, 40), name = txt(b.name, 40).replace(/\s/g, '');
+      let rows = shapeTrade(kind, all);
+      if (dong) rows = rows.filter((x) => x.dong === dong || x.dong.endsWith(' ' + dong));
+      if (name) rows = rows.filter((x) => x.name.replace(/\s/g, '').includes(name));
+      rows.sort((a, c) => (a.date < c.date ? 1 : a.date > c.date ? -1 : a.name.localeCompare(c.name)));
+      return json({ kind, total, loaded: all.length, matched: rows.length, rows: rows.slice(0, TRADE_SHOW) });
+    }
     if (b.action === 'law') {
       if (!keys.lawOc) return json({ error: '국가법령정보 키가 없습니다' }, 400);
       const target = ['law', 'prec', 'expc'].includes(b.target) ? b.target : 'prec';
