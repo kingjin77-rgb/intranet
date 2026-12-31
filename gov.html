@@ -123,7 +123,7 @@
   }
   const n1 = (v) => Number(v || 0).toLocaleString('ko-KR', { maximumFractionDigits: 2 });
   const area = (v) => v ? `${n1(v)}㎡ <small class="muted">(${n1(v / 3.3058)}평)</small>` : '-';
-  const won = (man) => { man = Math.round(Number(man || 0)); if (!man) return '-'; const uk = Math.floor(man / 10000), rest = man % 10000; return (uk ? `${uk.toLocaleString()}억` : '') + (rest ? `${uk ? ' ' : ''}${rest.toLocaleString()}만` : '') + '원'; };
+  const won = (man) => { man = Math.round(Number(man || 0)); if (!man) return '-'; const jo = Math.floor(man / 1e8), uk = Math.floor(man % 1e8 / 10000), rest = man % 10000; return (jo ? `${jo.toLocaleString()}조${uk || rest ? ' ' : ''}` : '') + (uk ? `${uk.toLocaleString()}억` : '') + (rest ? `${uk ? ' ' : ''}${rest.toLocaleString()}만` : '') + '원'; };
 
   // ───────────── 건축물대장 ─────────────
   const bOut = document.getElementById('bldgOut');
@@ -146,7 +146,7 @@
           ${row('건폐율', c.bcRat ? n1(c.bcRat) + '%' : '')}${row('용적률', c.vlRat ? n1(c.vlRat) + '%' : '')}${row('세대수', c.hhld ? n1(c.hhld) + '세대' : '')}${row('건물 수', c.bldCnt ? `주 ${n1(c.bldCnt)}동${c.atchCnt ? ' · 부속 ' + n1(c.atchCnt) + '동' : ''}` : '')}
           ${row('주차', c.parking ? n1(c.parking) + '대' : '')}${row('사용승인일', esc(c.useApr))}</tbody></table>` : '')
           + (r.titles.length ? `<h4>동별 표제부 <span class="count">${r.titles.length}${r.total > r.titles.length ? ' / ' + r.total : ''}</span></h4>
-          <div class="gov-scroll"><table class="gov-table gov-list"><thead><tr><th>건물·동</th><th>구분</th><th>용도</th><th>구조</th><th>층수</th><th>세대</th><th>연면적</th><th>건폐율</th><th>용적률</th><th>사용승인</th></tr></thead><tbody>
+          <div class="gov-scroll"><table class="gov-table gov-grid"><thead><tr><th>건물·동</th><th>구분</th><th>용도</th><th>구조</th><th>층수</th><th>세대</th><th>연면적</th><th>건폐율</th><th>용적률</th><th>사용승인</th></tr></thead><tbody>
           ${r.titles.map(t => `<tr><td>${esc([t.name, t.dong].filter(Boolean).join(' ')) || '-'}</td><td>${esc(t.kind)}</td><td>${esc(t.etc || t.purpose)}</td><td>${esc(t.struct)}</td>
             <td>지상 ${n1(t.up)}${t.down ? ' / 지하 ' + n1(t.down) : ''}</td><td>${t.hhld ? n1(t.hhld) : '-'}</td><td>${t.totArea ? n1(t.totArea) + '㎡' : '-'}</td><td>${t.bcRat ? n1(t.bcRat) + '%' : '-'}</td><td>${t.vlRat ? n1(t.vlRat) + '%' : '-'}</td><td>${esc(t.useApr) || '-'}</td></tr>`).join('')}
           </tbody></table></div>` : '');
@@ -177,7 +177,7 @@
           ${row('지목', esc(c.jimok))}${row('면적', area(c.area))}${row('용도지역', zone)}${row('이용 상황', esc(c.use))}${row('지형', esc([c.height, c.shape].filter(Boolean).join(' · ')))}${row('도로 접면', esc(c.road))}
           ${row('개별공시지가', c.price ? `<b>${wonM2(c.price)}</b>` : '')}${row('공시지가 × 면적', total ? won(total) + ' <small class="muted">(참고용 단순 계산)</small>' : '')}</tbody></table>` : '')
           + (r.prices.length ? `<h4>개별공시지가 <span class="count">최근 ${r.prices.length}년</span></h4>
-          <div class="gov-scroll"><table class="gov-table gov-list"><thead><tr><th>기준 연도</th><th>공시지가 (원/㎡)</th><th>전년 대비</th><th>공시일</th></tr></thead><tbody>
+          <div class="gov-scroll"><table class="gov-table gov-grid"><thead><tr><th>기준 연도</th><th>공시지가 (원/㎡)</th><th>전년 대비</th><th>공시일</th></tr></thead><tbody>
           ${r.prices.map((p, i) => { const prev = r.prices[i + 1], diff = prev && prev.price ? (p.price - prev.price) / prev.price * 100 : null;
             return `<tr><td>${esc(p.year)}</td><td><b>${n1(p.price)}</b></td><td>${diff === null ? '-' : (diff > 0 ? '+' : '') + diff.toFixed(1) + '%'}</td><td>${esc(p.date) || '-'}</td></tr>`; }).join('')}
           </tbody></table></div>` : '');
@@ -202,7 +202,7 @@
         const head = `<h3 class="gov-h">${esc(d.name)} · ${ym.slice(0, 4)}년 ${Number(ym.slice(4))}월 · ${kind === 'rent' ? '전월세' : '매매'}</h3>`;
         if (!r.rows.length) { tOut.innerHTML = head + `<p class="muted">조건에 맞는 거래가 없습니다. (이 달 ${isGu ? '' : '구 전체 '}신고 ${n1(r.total)}건)</p>`; return; }
         tOut.innerHTML = head + `<p class="muted gov-count">${n1(r.matched)}건${r.matched > r.rows.length ? ` 중 최근 ${r.rows.length}건` : ''}${r.loaded < r.total ? ` · 이 달 신고 ${n1(r.total)}건 중 ${n1(r.loaded)}건까지 살폈습니다` : ''}</p>
-          <div class="gov-scroll"><table class="gov-table gov-list"><thead><tr><th>계약일</th><th>단지</th><th>동</th><th>전용면적</th><th>층</th><th>${kind === 'rent' ? '보증금 / 월세' : '거래금액'}</th><th>${kind === 'rent' ? '계약' : '방식'}</th><th>준공</th></tr></thead><tbody>
+          <div class="gov-scroll"><table class="gov-table gov-grid"><thead><tr><th>계약일</th><th>단지</th><th>동</th><th>전용면적</th><th>층</th><th>${kind === 'rent' ? '보증금 / 월세' : '거래금액'}</th><th>${kind === 'rent' ? '계약' : '방식'}</th><th>준공</th></tr></thead><tbody>
           ${r.rows.map(x => `<tr${x.canceled ? ' class="gov-cancel"' : ''}><td>${esc(x.date)}</td><td>${esc(x.name)}</td><td>${esc(x.dong)}</td><td>${n1(x.area)}㎡</td><td>${n1(x.floor)}</td>
             <td><b>${kind === 'rent' ? won(x.deposit) + (x.monthly ? ' / 월 ' + n1(x.monthly) + '만' : '') : won(x.amount)}</b>${x.canceled ? ' <span class="badge none">해제</span>' : ''}</td>
             <td>${esc(kind === 'rent' ? (x.monthly ? '월세' : '전세') + (x.contract ? ' · ' + x.contract : '') : x.how)}</td><td>${x.built || '-'}</td></tr>`).join('')}
