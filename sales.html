@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>집단등기 영업프로그램 · 사내 인트라넷</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#14161a">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="인트라넷">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="style.css?v=9.11.0">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
+<script src="config.js?v=9.11.0"></script>
+<script src="app.js?v=9.11.0"></script>
+<script src="xmas.js?v=9.11.0"></script>
+</head>
+<body>
+<main class="container">
+  <div class="page-title">집단등기 영업프로그램 <span class="badge none">테스트용</span></div>
+  <p class="muted" id="salesLead" style="margin-bottom:8px">영업에 쓰는 시뮬레이터와 도구를 한곳에 모았습니다. 누르면 인트라넷 안에서 바로 열립니다.</p>
+  <div id="salesList"></div>
+  <section class="card" id="salesWho" hidden>
+    <h2>볼 수 있는 사람 <span class="count" id="salesWhoCount"></span></h2>
+    <p class="muted">체크한 직원과 변호사님만 이 화면을 봅니다. 그 밖의 직원에게는 메뉴에도 나오지 않습니다.</p>
+    <div class="sales-who" id="salesWhoList"></div>
+  </section>
+</main>
+<div class="sales-view" id="salesView" hidden>
+  <div class="sales-bar">
+    <button class="btn" id="salesBack" type="button">← 목록</button>
+    <b id="salesName"></b>
+    <a class="btn" id="salesNew" target="_blank" rel="noopener">새 창</a>
+  </div>
+  <iframe id="salesFrame" title="영업 도구" referrerpolicy="no-referrer"></iframe>
+</div>
+<script>
+(async () => {
+  const { sb, esc } = App;
+  const me = await App.requireAuth();
+  if (!me) return;
+  const isAdmin = me.role === 'admin';
+
+  // 도구 목록은 서버 표(sales_tools)에 있고, 지정된 사람과 변호사님에게만 내려온다.
+  // 도구를 더하거나 빼려면 그 표를 고친다 (공개 저장소에는 주소를 적지 않는다).
+  const { data, error } = await sb.from('sales_tools').select('*').order('sort');
+  const tools = (!error && Array.isArray(data) ? data : []).filter((t) => /^https:\/\//.test(t.url || ''));
+  const listEl = document.getElementById('salesList');
+  if (!tools.length) {
+    document.getElementById('salesLead').hidden = true;
+    listEl.innerHTML = `<section class="card"><p class="muted">${error ? '서버 준비가 아직 끝나지 않았습니다 (DB 027).' : '이 화면은 지정된 사람만 볼 수 있습니다. 필요하시면 관리자에게 말씀해 주세요.'}</p></section>`;
+  } else {
+    const groups = [];
+    tools.forEach((t) => { let g = groups.find((x) => x[0] === t.grp); if (!g) groups.push(g = [t.grp, []]); g[1].push(t); });
+    listEl.innerHTML = groups.map(([name, items]) => `
+      <section class="card"><h2>${esc(name)} <span class="count">${items.length}</span></h2>
+        <div class="sales-grid">${items.map((t) => `
+          <a href="#${esc(t.id)}" data-k="${esc(t.id)}"><b>${esc(t.name)}${t.new_tab ? ' <span class="badge none">새 창</span>' : ''}</b><span>${esc(t.note || '')}</span></a>`).join('')}
+        </div></section>`).join('');
+  }
+
+  const view = document.getElementById('salesView'), frame = document.getElementById('salesFrame');
+  function show(k) {
+    const it = tools.find((x) => x.id === k);
+    if (!it) { view.hidden = true; frame.removeAttribute('src'); document.body.classList.remove('sales-open'); return; }
+    if (it.new_tab) { window.open(it.url, '_blank', 'noopener'); history.replaceState(null, '', location.pathname); return; }
+    document.getElementById('salesName').textContent = it.name;
+    document.getElementById('salesNew').href = it.url;
+    if (frame.getAttribute('src') !== it.url) frame.src = it.url;
+    view.hidden = false; document.body.classList.add('sales-open');
+  }
+  window.addEventListener('hashchange', () => show(decodeURIComponent(location.hash.slice(1))));
+  document.getElementById('salesBack').addEventListener('click', () => { history.replaceState(null, '', location.pathname); show(''); });
+  show(decodeURIComponent(location.hash.slice(1)));
+
+  // 관리자: 볼 수 있는 사람 지정
+  if (isAdmin && !error) {
+    const [{ data: people }, { data: acc }] = await Promise.all([
+      sb.from('profiles').select('id,name,title,role,team_id,active').eq('active', true).order('name'),
+      sb.from('sales_access').select('user_id'), App.loadTeams()]);
+    const on = new Set((acc || []).map((r) => r.user_id));
+    const lawyer = (p) => p.role === 'admin' && p.title === '변호사';
+    const box = document.getElementById('salesWhoList'), cnt = document.getElementById('salesWhoCount');
+    const count = () => { cnt.textContent = `${(people || []).filter((p) => lawyer(p) || on.has(p.id)).length}명`; };
+    box.innerHTML = (people || []).map((p) => `
+      <label><input type="checkbox" data-u="${esc(p.id)}"${lawyer(p) || on.has(p.id) ? ' checked' : ''}${lawyer(p) ? ' disabled' : ''}>
+        <span>${esc(p.name || '')}${p.title ? ` <small>${esc(p.title)}</small>` : ''}${p.team_id ? ` <small>${esc(App.teamName(p.team_id))}</small>` : ''}${lawyer(p) ? ' <small>항상 볼 수 있음</small>' : ''}</span></label>`).join('');
+    count(); document.getElementById('salesWho').hidden = false;
+    box.addEventListener('change', async (e) => {
+      const c = e.target.closest('input[data-u]'); if (!c) return;
+      c.disabled = true;
+      const { error: err } = await sb.rpc('set_sales_access', { p_user: c.dataset.u, p_on: c.checked });
+      c.disabled = false;
+      if (err) { c.checked = !c.checked; App.toast(App.errMsg(err)); return; }
+      c.checked ? on.add(c.dataset.u) : on.delete(c.dataset.u); count();
+      App.toast(c.checked ? '볼 수 있게 했습니다' : '볼 수 없게 했습니다');
+    });
+  }
+})();
+</script>
+</body>
+</html>

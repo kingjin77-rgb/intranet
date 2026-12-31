@@ -1806,3 +1806,22 @@ th { background: var(--surface-2); }
 .gov-need { margin: 6px 0 0 18px; } .gov-count { margin-bottom: 0; }
 .gov-go { margin-left: auto; font-size: calc(12.5px * var(--fs)); font-weight: 600; text-decoration: underline; }
 .gov-card h2 { display: flex; align-items: baseline; gap: 8px; }
+
+/* ── 집단등기 영업프로그램 (sales.html) ── */
+.sales-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+.sales-grid a { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); text-decoration: none; min-width: 0; }
+.sales-grid a:hover, .sales-grid a:focus-visible { border-color: var(--gold); background: var(--surface-2); }
+.sales-grid a b { font-size: calc(14.5px * var(--fs)); }
+.sales-grid a span { color: var(--text-muted); font-size: calc(12.5px * var(--fs)); }
+.sales-view { position: fixed; inset: 0; z-index: 1200; display: flex; flex-direction: column; background: var(--bg); }
+.sales-view[hidden] { display: none; }
+.sales-bar { display: flex; align-items: center; gap: 8px; padding: calc(8px + env(safe-area-inset-top)) 10px 8px; background: var(--navy); color: #fff; }
+.sales-bar b { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sales-bar .btn { padding: 6px 12px; text-decoration: none; }
+.sales-view iframe { flex: 1; width: 100%; border: 0; background: #fff; }
+body.sales-open { overflow: hidden; }
+@media (max-width: 599px) { .sales-grid { grid-template-columns: 1fr 1fr; } }
+.sales-who { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 12px; margin-top: 8px; }
+.sales-who label { display: flex; align-items: center; gap: 8px; padding: 6px 4px; min-width: 0; }
+.sales-who small { color: var(--text-muted); margin-left: 4px; }
+[data-sales][hidden] { display: none !important; }

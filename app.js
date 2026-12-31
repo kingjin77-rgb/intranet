@@ -6,7 +6,7 @@
   const sb = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
 
   // 배포할 때마다 version.json 과 함께 올린다. 다르면 "새 버전" 안내를 띄운다.
-  const APP_VERSION = '9.10.0';
+  const APP_VERSION = '9.11.0';
 
   const STATUS_LABEL = { pending: '컨펌중', approved: '컨펌완료', rejected: '반려', none: '공유' };
 
@@ -212,6 +212,7 @@
     '☰': '<path d="M4 7h16M4 12h16M4 17h16"/>',
     '공문': '<path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><path d="M4 9h16M9 9v11M12.5 13H17M12.5 16.5H17"/>',
     '링크': '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    '영업': '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/><path d="m15 6 3-3 3 3"/>',
     '내방': '<path d="M4 8h16a1 1 0 0 1 1 1v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a1 1 0 0 1 1-1Z"/><path d="M9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/>',
     '잠금': '<rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
     'AI': '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/>',
@@ -224,13 +225,20 @@
   const NAV = [
     ['home.html', '🏠', '홈'], ['my.html', '내방', '내 사무실'], ['chat.html', '💬', '채팅', 'chat'], ['index.html', '📄', '문서함'], ['cases.html', '⚖️', '사건'],
     ['tasks.html', '📌', '업무'], ['calendar.html', '📅', '일정'], ['consults.html', '📞', '상담'], ['letters.html', '공문', '공문대장'], ['notices.html', '📢', '공지'],
-    ['library.html', '📁', '자료실'], ['office.html', '🕘', '근태·결재'], ['gov.html', '🔍', '행정정보'], ['ai.html', 'AI', 'AI 도우미'],
+    ['library.html', '📁', '자료실'], ['office.html', '🕘', '근태·결재'], ['gov.html', '🔍', '행정정보'], ['sales.html', '영업', '영업프로그램', 'sales'], ['ai.html', 'AI', 'AI 도우미'],
   ];
   let myProfile = null;
+  // 영업프로그램은 지정된 사람과 변호사님만 본다 (DB 027). 확인되기 전에는 메뉴·바로가기를 감춰 둔다.
+  let _salesOk;
+  function salesOk() {
+    if (!_salesOk) _salesOk = Promise.resolve(sb.rpc('can_see_sales')).then(({ data, error }) => !error && data === true).catch(() => false);
+    return _salesOk;
+  }
+  const showSales = () => salesOk().then((ok) => { if (ok) document.querySelectorAll('[data-sales]').forEach((a) => { a.hidden = false; }); });
   function renderHeader(profile) {
     if (profile) { remember([profile]); myProfile = profile; }
     const here = location.pathname.split('/').pop() || 'index.html';
-    const link = ([href, icon, label, k]) => `<a href="${href}" class="${[k === 'chat' && 'nav-chat', here === href && 'on'].filter(Boolean).join(' ')}"${here === href ? ' aria-current="page"' : ''}>
+    const link = ([href, icon, label, k]) => `<a href="${href}" class="${[k === 'chat' && 'nav-chat', here === href && 'on'].filter(Boolean).join(' ')}"${here === href ? ' aria-current="page"' : ''}${k === 'sales' ? ' data-sales hidden' : ''}>
         <i>${navIcon(icon)}</i><span>${label}</span>${k === 'chat' ? '<span class="nav-badge chat-badge" id="chatBadge" hidden></span>' : ''}</a>`;
     const header = document.createElement('header');
     header.className = 'topbar';
@@ -258,6 +266,7 @@
         </nav>
       </div>`;
     document.body.prepend(header);
+    if (profile) showSales();
     document.body.classList.add('has-nav');
     try { if (localStorage.getItem('intranet_side') === 'mini') document.body.classList.add('side-mini'); } catch {}
     // 휴대폰 아래 탭바
@@ -1791,5 +1800,5 @@
     (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
   }
 
-  window.App = { aiAsk, aiFace, fileText, indexFile, navIcon, accessBadge, tipBars, browserKind, loadTeams, teamName, teamBadge, teamChoices, visPicker, me: () => myProfile, unlockChat, isHtml, loadHtmlText, htmlFrame, openInbox: () => myProfile && openInbox(myProfile), alertState, hasV64, openProfile: () => myProfile && openProfileDialog(myProfile), honor, avatar, avColor, people, remember, signAvatars, sendMail, setTheme, hasV6, V6_NOTICE_TEXT, saveFile, dueBadge, hasV5, V5_NOTICE, logActivity, attachMention, hasV4, V4_NOTICE, refreshChatBadge: () => refreshChat(), snapshotFile, uploadFile, sb, cfg, configured, esc, fmtDate, fmtSize, statusBadge, toast, errMsg, copyText, pageUrl, requireAuth, loadMembers, loadScript, fileIcon, setBadge, hasV2, V2_NOTICE, hasV3, V3_NOTICE, TASK_STATUS, CONSULT_STATUS, ymdLocal, ddayDate, loadCases, EVENT_KIND, fmtWon, dday, openPasswordDialog, STATUS_LABEL };
+  window.App = { salesOk, showSales, aiAsk, aiFace, fileText, indexFile, navIcon, accessBadge, tipBars, browserKind, loadTeams, teamName, teamBadge, teamChoices, visPicker, me: () => myProfile, unlockChat, isHtml, loadHtmlText, htmlFrame, openInbox: () => myProfile && openInbox(myProfile), alertState, hasV64, openProfile: () => myProfile && openProfileDialog(myProfile), honor, avatar, avColor, people, remember, signAvatars, sendMail, setTheme, hasV6, V6_NOTICE_TEXT, saveFile, dueBadge, hasV5, V5_NOTICE, logActivity, attachMention, hasV4, V4_NOTICE, refreshChatBadge: () => refreshChat(), snapshotFile, uploadFile, sb, cfg, configured, esc, fmtDate, fmtSize, statusBadge, toast, errMsg, copyText, pageUrl, requireAuth, loadMembers, loadScript, fileIcon, setBadge, hasV2, V2_NOTICE, hasV3, V3_NOTICE, TASK_STATUS, CONSULT_STATUS, ymdLocal, ddayDate, loadCases, EVENT_KIND, fmtWon, dday, openPasswordDialog, STATUS_LABEL };
 })();

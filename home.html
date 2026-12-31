@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=9.10.0">
+<link rel="stylesheet" href="style.css?v=9.11.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=9.10.0"></script>
-<script src="app.js?v=9.10.0"></script>
-<script src="xmas.js?v=9.10.0"></script>
+<script src="config.js?v=9.11.0"></script>
+<script src="app.js?v=9.11.0"></script>
+<script src="xmas.js?v=9.11.0"></script>
 </head>
 <body>
 <main class="container">
@@ -128,7 +128,7 @@
   const APPS = [
     ['upload.html', '📄', '문서 올리기'], ['tasks.html?new=1', '📌', '업무 지시'], ['calendar.html?new=1', '📅', '일정 등록'], ['consults.html?new=1', '📞', '상담 등록'],
     ['letters.html?new=1', '공문', '공문 작성'], ['office.html#leave', 'leave', '휴가 신청'], ['office.html#forms', '✍️', '결재 양식'], ['office.html#book', 'room', '회의실·차량'],
-    ['gov.html', '🔍', '행정정보'], ['my.html', '내방', '내 사무실'], ['library.html', '📁', '자료실'], ['cases.html', '⚖️', '사건'],
+    ['gov.html', '🔍', '행정정보'], ['sales.html', '영업', '영업프로그램'], ['my.html', '내방', '내 사무실'], ['library.html', '📁', '자료실'], ['cases.html', '⚖️', '사건'],
   ];
   const EXTRA_ICONS = {
     leave: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',
@@ -143,7 +143,8 @@
   ];
   // ─────────────────────────────────────────────
   const tileIcon = (k) => EXTRA_ICONS[k] ? `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${EXTRA_ICONS[k]}</svg>` : App.navIcon(k);
-  document.getElementById('quick').innerHTML = APPS.map(([h, i, l]) => `<a href="${h}"><i>${tileIcon(i)}</i><span>${esc(l)}</span></a>`).join('');
+  document.getElementById('quick').innerHTML = APPS.map(([h, i, l]) => `<a href="${h}"${h === 'sales.html' ? ' data-sales hidden' : ''}><i>${tileIcon(i)}</i><span>${esc(l)}</span></a>`).join('');
+  App.showSales();
   document.getElementById('govList').innerHTML = GOV.map(([h, n, d]) => `<a href="${h}" target="_blank" rel="noopener noreferrer" title="${esc(d)}"><b>${esc(n)}</b><small>${esc(d)}</small></a>`).join('');
   // 아침 뉴스 브리핑: 가장 최근 것 하나를 분야별로 보여 준다
   (async () => {
@@ -187,7 +188,7 @@
     q.addEventListener('input', () => setMood(q.value.trim() ? 'think' : 'idle'));
     document.getElementById('homeAi').addEventListener('submit', () => { if (q.value.trim()) setMood('done'); });
     // 3D 홀로그램 얼굴: 띄우는 데 성공하면 그림 캐릭터 대신 보여 준다 (실패하면 그림 캐릭터 그대로)
-    App.loadScript('face3d.js?v=9.10.0').then(async () => {
+    App.loadScript('face3d.js?v=9.11.0').then(async () => {
       const box = document.getElementById('homeAiHolo');
       box.hidden = false;
       holo = await window.Face3D.mount(box);
