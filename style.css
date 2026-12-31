@@ -1834,7 +1834,8 @@ body.sales-open { overflow: hidden; }
 .gov-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .gov-table { width: 100%; border-collapse: collapse; margin: 6px 0 14px; font-size: calc(13.5px * var(--fs)); }
 .gov-table th, .gov-table td { padding: 7px 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
-.gov-table tbody th { width: 110px; color: var(--text-muted); font-weight: 500; white-space: nowrap; }
-.gov-list th, .gov-list td { white-space: nowrap; } .gov-list thead th { color: var(--text-muted); font-weight: 500; background: var(--surface-2); }
+.gov-table tbody th { width: 110px; color: var(--text-muted); font-weight: 500; white-space: nowrap; } .gov-table tbody th + td { white-space: normal; overflow-wrap: anywhere; }
+.gov-grid th, .gov-grid td { white-space: nowrap; } .gov-grid thead th { color: var(--text-muted); font-weight: 500; background: var(--surface-2); }
+.gov-form input[type=month], .gov-form select { height: 40px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; }
 .gov-cancel td { color: var(--text-muted); text-decoration: line-through; } .gov-cancel .badge { text-decoration: none; }
 @media (max-width: 599px) { .gov-form-wrap #tradeQ { flex: 1 1 100%; } }

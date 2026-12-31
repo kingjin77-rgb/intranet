@@ -10,7 +10,7 @@
 //   키는 DB 의 ai_keys 표(서버 전용)에서 읽는다. 키 값은 화면으로 내보내지 않는다.
 //   로그인 확인은 함수 안에서 한다 (verify_jwt=false 로 배포).
 //   bldg  : 건축물대장 (총괄표제부 + 동별 표제부)  /  trade : 아파트 매매·전월세 실거래가 (한 달 치)
-//   ※ 토지·공시지가는 브이월드 키가 따로 필요해 아직 없다.
+//   land  : 토지 특성 + 개별공시지가 (브이월드). 브이월드는 국내에서만 받아 주므로 서울 지역으로 넘겨서 부른다.
 // =====================================================================
 import { createClient } from 'npm:@supabase/supabase-js@2.117.3';
 
@@ -35,7 +35,8 @@ const json = (body: unknown, status = 200) =>
 async function loadKeys() {
   const { data } = await sb.from('ai_keys').select('name,value');
   const m = new Map<string, string>((data ?? []).map((r: { name: string; value: string }) => [r.name, r.value]));
-  return { lawOc: m.get('LAW_OC') || Deno.env.get('LAW_OC') || '', dataKey: m.get('DATA_GO_KR_KEY') || Deno.env.get('BLDG_API_KEY') || '' };
+  return { lawOc: m.get('LAW_OC') || Deno.env.get('LAW_OC') || '', dataKey: m.get('DATA_GO_KR_KEY') || Deno.env.get('BLDG_API_KEY') || '',
+    vworld: m.get('VWORLD_API_KEY') || Deno.env.get('VWORLD_API_KEY') || '' };
 }
 
 /** 로그인한 재직 직원인지 확인. 시험 호출은 서버 비밀값(x-push-secret)으로도 받는다 */
@@ -137,6 +138,44 @@ export function shapeTrade(kind: string, rows: Record<string, unknown>[]) {
   }));
 }
 
+// ───────────── 브이월드 (토지 특성 · 개별공시지가) ─────────────
+const VW_BASE = 'https://api.vworld.kr/ned/data';
+/** 브이월드에 키를 신청할 때 적은 주소. 다르면 거절될 수 있다 */
+const VW_DOMAIN = 'localhost';
+/** 브이월드를 부를 지역 (서울) */
+const KR_REGION = 'ap-northeast-2';
+/** 공시지가를 몇 해 치까지 보여 줄지 */
+const LAND_YEARS = 12;
+
+/** 브이월드 호출. 답 안에서 목록(field)만 꺼낸다. 오류 글에 키를 넣지 않는다 */
+async function vwGet(op: string, key: string, params: Record<string, string>) {
+  const u = new URL(`${VW_BASE}/${op}`);
+  u.search = new URLSearchParams({ ...params, format: 'json', key, domain: VW_DOMAIN }).toString();
+  let res: Response, text: string;
+  try { res = await fetch(u.toString(), { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), headers: { accept: 'application/json' } }); text = await res.text(); }
+  catch { throw new Error('브이월드에 연결하지 못했습니다. 잠시 뒤 다시 해 주세요'); }
+  let j: Record<string, unknown>;
+  try { j = JSON.parse(text); } catch { throw new Error(`브이월드가 답하지 못했습니다 (${res.status})`); }
+  for (const v of Object.values(j)) {
+    if (v && typeof v === 'object' && 'field' in (v as Record<string, unknown>)) return arr((v as Record<string, unknown>).field);
+  }
+  const msg = txt((j as Record<string, unknown>).resultMsg ?? ((j.response ?? {}) as Record<string, unknown>).resultMsg ?? '', 80);
+  if (/INCORRECT|KEY|인증/i.test(msg + text.slice(0, 300))) throw new Error('브이월드 키가 맞지 않거나 사용 기간이 끝났습니다');
+  return [];
+}
+export function shapeLand(chars: Record<string, unknown>[], prices: Record<string, unknown>[]) {
+  const byYear = (a: Record<string, unknown>, c: Record<string, unknown>) => num(c.stdrYear) - num(a.stdrYear) || num(c.stdrMt) - num(a.stdrMt);
+  const c = [...chars].sort(byYear)[0];
+  const seen = new Set<string>();
+  return {
+    info: c ? { addr: [txt(c.ldCodeNm, 80), txt(c.mnnmSlno, 20)].filter(Boolean).join(' '), year: txt(c.stdrYear, 4), jimok: txt(c.lndcgrCodeNm, 20), area: num(c.lndpclAr),
+      zone1: txt(c.prposArea1Nm, 40), zone2: txt(c.prposArea2Nm, 40), use: txt(c.ladUseSittnNm, 40), height: txt(c.tpgrphHgCodeNm, 20), shape: txt(c.tpgrphFrmCodeNm, 20),
+      road: txt(c.roadSideCodeNm, 30), price: num(c.pblntfPclnd) } : null,
+    prices: [...prices].sort(byYear).filter((p) => { const y = txt(p.stdrYear, 4); if (!y || seen.has(y)) return false; seen.add(y); return true; })
+      .slice(0, LAND_YEARS).map((p) => ({ year: txt(p.stdrYear, 4), price: num(p.pblntfPclnd), date: ymd(txt(p.pblntfDe, 10).replace(/\D/g, '')) })),
+  };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
@@ -144,7 +183,27 @@ Deno.serve(async (req: Request) => {
   const b = await req.json().catch(() => ({}));
   const keys = await loadKeys();
   try {
-    if (b.action === 'status') return json({ law: !!keys.lawOc, data: !!keys.dataKey });
+    if (b.action === 'status') return json({ law: !!keys.lawOc, data: !!keys.dataKey, land: !!keys.vworld });
+    if (b.action === 'land') {
+      if (!keys.vworld) return json({ error: '브이월드 키가 없습니다' }, 400);
+      const pnu = String(b.pnu ?? '');
+      if (!/^\d{10}[12]\d{8}$/.test(pnu)) return json({ error: '주소(동·번지)를 확인해 주세요' }, 400);
+      // 브이월드는 국내 주소에서만 받아 준다. 다른 지역에서 돌고 있으면 서울로 한 번 넘긴다
+      const region = Deno.env.get('SB_REGION') ?? '';
+      if (region && region !== KR_REGION && !req.headers.has('x-gov-hop')) {
+        const h = new Headers({ 'content-type': 'application/json', 'x-region': KR_REGION, 'x-gov-hop': '1' });
+        for (const n of ['authorization', 'apikey', 'x-push-secret']) { const v = req.headers.get(n); if (v) h.set(n, v); }
+        let res: Response;
+        try { res = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/gov`, { method: 'POST', headers: h, body: JSON.stringify(b), signal: AbortSignal.timeout(FETCH_TIMEOUT_MS * 2) }); }
+        catch { return json({ error: '서울 지역으로 넘기지 못했습니다. 잠시 뒤 다시 해 주세요' }, 502); }
+        return new Response(await res.text(), { status: res.status, headers: { ...CORS, 'content-type': 'application/json; charset=utf-8' } });
+      }
+      const [chars, prices] = await Promise.all([
+        vwGet('getLandCharacteristics', keys.vworld, { pnu, numOfRows: '50', pageNo: '1' }),
+        vwGet('getIndvdLandPriceAttr', keys.vworld, { pnu, numOfRows: '100', pageNo: '1' })]);
+      if (b.debug && req.headers.get('x-push-secret')) return json({ region, c: chars.slice(0, 2), p: prices.slice(0, 2), nc: chars.length, np: prices.length });
+      return json({ pnu, ...shapeLand(chars, prices) });
+    }
     if (b.action === 'bldg') {
       if (!keys.dataKey) return json({ error: '공공데이터포털 키가 없습니다' }, 400);
       const sgg = String(b.sigungu ?? ''), bjd = String(b.bjdong ?? ''), bun = String(b.bun ?? ''), ji = String(b.ji ?? '0') || '0';
