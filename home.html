@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=9.13.0">
+<link rel="stylesheet" href="style.css?v=9.14.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=9.13.0"></script>
-<script src="app.js?v=9.13.0"></script>
-<script src="xmas.js?v=9.13.0"></script>
+<script src="config.js?v=9.14.0"></script>
+<script src="app.js?v=9.14.0"></script>
+<script src="xmas.js?v=9.14.0"></script>
 </head>
 <body>
 <main class="container">
@@ -31,6 +31,9 @@
     </div>
     <button class="btn sm clock-quick" id="clockQuick" hidden></button>
   </div>
+
+  <!-- 내 할 일 요약: 지금 내가 처리할 것만 한 줄로. 항목은 아래 스크립트의 TODO_ORDER 에서 고친다 -->
+  <nav class="todo" id="todo" aria-label="내 할 일 요약" hidden></nav>
 
   <!-- AI 도우미: 홈에서 바로 묻기 -->
   <!-- 바로가기 격자: 자주 쓰는 기능을 아이콘으로 모았다. 목록은 아래 스크립트의 APPS 에서 고친다 -->
@@ -128,7 +131,7 @@
   const APPS = [
     ['upload.html', '📄', '문서 올리기'], ['tasks.html?new=1', '📌', '업무 지시'], ['calendar.html?new=1', '📅', '일정 등록'], ['consults.html?new=1', '📞', '상담 등록'],
     ['letters.html?new=1', '공문', '공문 작성'], ['office.html#leave', 'leave', '휴가 신청'], ['office.html#forms', '✍️', '결재 양식'], ['office.html#book', 'room', '회의실·차량'],
-    ['gov.html', '🔍', '행정정보'], ['sales.html', '영업', '영업프로그램'], ['my.html', '내방', '내 사무실'], ['library.html', '📁', '자료실'], ['cases.html', '⚖️', '사건'],
+    ['gov.html', '🔍', '행정정보'], ['people.html', '주소록', '주소록'], ['sales.html', '영업', '영업프로그램'], ['my.html', '내방', '내 사무실'], ['library.html', '📁', '자료실'], ['cases.html', '⚖️', '사건'],
   ];
   const EXTRA_ICONS = {
     leave: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',
@@ -188,7 +191,7 @@
     q.addEventListener('input', () => setMood(q.value.trim() ? 'think' : 'idle'));
     document.getElementById('homeAi').addEventListener('submit', () => { if (q.value.trim()) setMood('done'); });
     // 3D 홀로그램 얼굴: 띄우는 데 성공하면 그림 캐릭터 대신 보여 준다 (실패하면 그림 캐릭터 그대로)
-    App.loadScript('face3d.js?v=9.13.0').then(async () => {
+    App.loadScript('face3d.js?v=9.14.0').then(async () => {
       const box = document.getElementById('homeAiHolo');
       box.hidden = false;
       holo = await window.Face3D.mount(box);
@@ -223,6 +226,24 @@
   };
   const today = App.ymdLocal(now);
 
+  // ───────────── 내 할 일 요약 ─────────────
+  // 숫자가 0 인 항목은 숨긴다. 급한 것(기한 지남·오늘 마감)은 빨간 점을 붙인다.
+  const TODO_ORDER = ['turn', 'leave', 'tasks', 'events', 'notices', 'chat', 'consults'];
+  const todoState = {};
+  let todoLoaded = 0;
+  function todo(key, n, label, href, hot) {
+    todoState[key] = { n, label, href, hot }; todoLoaded++;
+    const box = document.getElementById('todo');
+    const items = TODO_ORDER.map(k => todoState[k]).filter(x => x && x.n > 0);
+    box.hidden = false;
+    box.innerHTML = items.length ? items.map(x => `<a class="todo-chip${x.hot ? ' hot' : ''}" href="${x.href}"><span>${esc(x.label)}</span><b>${x.n > 99 ? '99+' : x.n}</b>${x.hot ? `<small>${esc(x.hot)}</small>` : ''}</a>`).join('')
+      : todoLoaded >= 3 ? '<span class="todo-none">지금 처리할 일이 없습니다 👍</span>' : '';
+  }
+  // 내가 결재할 휴가 · 안 읽은 채팅 (없는 기능이면 조용히 넘어간다)
+  sb.from('leave_requests').select('id', { count: 'exact', head: true }).eq('approver_id', me.id).eq('status', 'pending')
+    .then(({ count, error }) => { if (!error) todo('leave', count || 0, '휴가 결재', 'office.html'); }, () => {});
+  Promise.resolve(sb.rpc('chat_unread')).then(({ data, error }) => { if (!error) todo('chat', (data || []).reduce((a, r) => a + (r.unread || 0), 0), '안 읽은 채팅', 'chat.html'); }, () => {});
+
   // 내 컨펌 대기 + 최근 문서
   sb.from('document_summary').select('*').order('created_at', { ascending: false }).then(({ data }) => {
     const docs = (data || []).filter(d => d.is_latest !== false);
@@ -230,6 +251,7 @@
     set('turn', turn.length ? turn.slice(0, 6).map(d => `<li><a href="doc.html?id=${encodeURIComponent(d.id)}">${d.kind === 'form' ? fileIcon('form') : fileIcon(d.file_type, d.file_name)} ${esc(d.title)}</a>
       <span class="when">${d.due_date ? App.dueBadge(d.due_date) + ' ' : ''}${esc(d.uploader_name || '')} · ${fmtDate(d.created_at)}</span></li>`).join('') : empty('컨펌할 문서가 없습니다'), turn.length);
     drawDash(docs, turn);
+    { const late = turn.filter(d => d.due_date && d.due_date < today).length; todo('turn', turn.length, '컨펌 대기', 'index.html?tab=myturn', late ? `기한 지남 ${late}` : ''); }
     set('recent', docs.length ? docs.slice(0, 6).map(d => `<li><a href="doc.html?id=${encodeURIComponent(d.id)}">${esc(d.title)}</a>
       <span class="when">${statusBadge(d.status)}</span></li>`).join('') : empty('아직 문서가 없습니다'));
   });
@@ -289,6 +311,7 @@
     const e = new Date(s); e.setDate(e.getDate() + 8);
     sb.from('events').select('*').gte('starts_at', s.toISOString()).lt('starts_at', e.toISOString()).order('starts_at').then(({ data }) => {
       const list = data || [];
+      { const n = list.filter(x => App.ymdLocal(new Date(x.starts_at)) === today).length; todo('events', n, '오늘 일정', 'calendar.html'); }
       set('events', list.length ? list.map(x => `<li><span><span class="badge ev-${x.kind}">${App.EVENT_KIND[x.kind]}</span> ${esc(x.title)}</span>
         <span class="when"><b>${App.dday(x.starts_at)}</b> · ${x.all_day ? `${new Date(x.starts_at).getMonth() + 1}/${new Date(x.starts_at).getDate()}` : fmtDate(x.starts_at)}</span></li>`).join('') : empty('7일 안에 일정이 없습니다'), list.length);
     });
@@ -334,6 +357,8 @@
   // 내 할 일
   sb.from('tasks').select('*').eq('assignee_id', me.id).neq('status', 'done').order('due_date', { ascending: true }).then(({ data }) => {
     const list = (data || []).sort((a, b) => (a.due_date || '9999') < (b.due_date || '9999') ? -1 : 1);
+    { const late = list.filter(t => t.due_date && t.due_date < today).length, due = list.filter(t => t.due_date === today).length;
+      todo('tasks', list.length, '내 할 일', 'tasks.html', late ? `마감 지남 ${late}` : due ? `오늘 마감 ${due}` : ''); }
     set('tasks', list.length ? list.slice(0, 7).map(t => {
       const late = t.due_date && t.due_date < today;
       return `<li><a href="tasks.html">${t.status === 'doing' ? '<span class="badge pending">진행</span> ' : ''}${esc(t.title)}</a>
@@ -347,6 +372,7 @@
   ]).then(([n, r]) => {
     const read = new Set((r.data || []).map(x => x.notice_id));
     const list = (n.data || []).filter(x => !read.has(x.id) && x.created_by !== me.id);
+    todo('notices', list.length, '안 읽은 공지', 'notices.html');
     set('notices', list.length ? list.slice(0, 5).map(x => `<li><a href="notices.html#${x.id}">${x.pinned ? '<span class="badge none">고정</span> ' : ''}${esc(x.title)}</a>
       <span class="when">${fmtDate(x.created_at)}</span></li>`).join('') : empty('새 공지가 없습니다'), list.length);
   });
@@ -354,6 +380,7 @@
   const soon = new Date(now); soon.setDate(soon.getDate() + 3);
   sb.from('consultations').select('*').in('status', ['new', 'followup']).order('follow_up_date', { ascending: true }).then(({ data }) => {
     const list = (data || []).filter(c => !c.follow_up_date || c.follow_up_date <= App.ymdLocal(soon));
+    { const late = list.filter(c => c.follow_up_date && c.follow_up_date < today).length; todo('consults', list.length, '연락할 상담', 'consults.html', late ? `지남 ${late}` : ''); }
     set('consults', list.length ? list.slice(0, 6).map(c => `<li><a href="consults.html#${c.id}">${esc(c.client_name)}</a>
       <span class="when${c.follow_up_date && c.follow_up_date < today ? ' bad-text' : ''}">${c.follow_up_date ? App.ddayDate(c.follow_up_date) : App.CONSULT_STATUS[c.status]}${c.phone ? ' · ' + esc(c.phone) : ''}</span></li>`).join('') : empty('연락할 상담이 없습니다'), list.length);
   });

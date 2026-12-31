@@ -6,7 +6,7 @@
   const sb = configured ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
 
   // 배포할 때마다 version.json 과 함께 올린다. 다르면 "새 버전" 안내를 띄운다.
-  const APP_VERSION = '9.13.0';
+  const APP_VERSION = '9.14.0';
 
   const STATUS_LABEL = { pending: '컨펌중', approved: '컨펌완료', rejected: '반려', none: '공유' };
 
@@ -213,6 +213,7 @@
     '공문': '<path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><path d="M4 9h16M9 9v11M12.5 13H17M12.5 16.5H17"/>',
     '링크': '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
     '영업': '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/><path d="m15 6 3-3 3 3"/>',
+    '주소록': '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.5a3.2 3.2 0 0 1 0 6.6M17.5 14.3c2 .8 3.5 2.9 3.5 5.7"/>',
     '내방': '<path d="M4 8h16a1 1 0 0 1 1 1v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a1 1 0 0 1 1-1Z"/><path d="M9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/>',
     '잠금': '<rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
     'AI': '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/>',
@@ -225,7 +226,7 @@
   const NAV = [
     ['home.html', '🏠', '홈'], ['my.html', '내방', '내 사무실'], ['chat.html', '💬', '채팅', 'chat'], ['index.html', '📄', '문서함'], ['cases.html', '⚖️', '사건'],
     ['tasks.html', '📌', '업무'], ['calendar.html', '📅', '일정'], ['consults.html', '📞', '상담'], ['letters.html', '공문', '공문대장'], ['notices.html', '📢', '공지'],
-    ['library.html', '📁', '자료실'], ['office.html', '🕘', '근태·결재'], ['gov.html', '🔍', '행정정보'], ['sales.html', '영업', '영업프로그램', 'sales'], ['ai.html', 'AI', 'AI 도우미'],
+    ['library.html', '📁', '자료실'], ['office.html', '🕘', '근태·결재'], ['people.html', '주소록', '주소록'], ['gov.html', '🔍', '행정정보'], ['sales.html', '영업', '영업프로그램', 'sales'], ['ai.html', 'AI', 'AI 도우미'],
   ];
   let myProfile = null;
   // 영업프로그램은 지정된 사람과 변호사님만 본다 (DB 027). 확인되기 전에는 메뉴·바로가기를 감춰 둔다.

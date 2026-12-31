@@ -68,7 +68,7 @@ type Chat = { id: string; user_id: string; mode: string; title: string; turns: T
 
 /** 서버 전용 키 읽기 */
 async function loadKeys() {
-  const { data } = await sb.from('ai_keys').select('name,value');
+  const [{ data }, { data: pc }] = await Promise.all([sb.from('ai_keys').select('name,value'), sb.from('push_config').select('secret').eq('id', 1).maybeSingle()]);
   const m = new Map<string, string>((data ?? []).map((r: { name: string; value: string }) => [r.name, r.value]));
   const limit = parseInt(m.get('DAILY_LIMIT') ?? '', 10);
   return {
@@ -76,6 +76,7 @@ async function loadKeys() {
     lawOc: m.get('LAW_OC') || Deno.env.get('LAW_OC') || '',
     // 공공데이터포털 키는 건축물대장에 쓰는 키와 같은 것이다
     dataKey: m.get('DATA_GO_KR_KEY') || Deno.env.get('BLDG_API_KEY') || '',
+    govSecret: m.get('VWORLD_API_KEY') ? (pc?.secret ?? '') : '',
     mcpToken: m.get('MCP_ACCESS_TOKEN') || Deno.env.get('MCP_ACCESS_TOKEN') || '',
     limit: Number.isFinite(limit) ? limit : DEFAULT_DAILY_LIMIT,
   };

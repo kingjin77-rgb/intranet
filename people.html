@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>주소록 · 사내 인트라넷</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#14161a">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="인트라넷">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="style.css?v=9.14.0">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
+<script src="config.js?v=9.14.0"></script>
+<script src="app.js?v=9.14.0"></script>
+<script src="xmas.js?v=9.14.0"></script>
+</head>
+<body>
+<main class="container">
+  <div class="page-title">주소록</div>
+  <p class="muted" style="margin-bottom:8px">직원 연락처를 한 화면에서 봅니다. 전화번호를 누르면 바로 걸리고, 이름을 누르면 채팅·메일로 이어집니다.</p>
+  <div class="ppl-bar">
+    <input type="search" id="pplQ" placeholder="이름·팀·직함·전화 검색" maxlength="40" aria-label="직원 검색">
+    <button class="btn ghost sm" type="button" id="pplMine">내 연락처 고치기</button>
+  </div>
+  <div id="pplOut"><p class="muted">불러오는 중…</p></div>
+</main>
+<script>
+(async () => {
+  const { sb, esc } = App;
+  const me = await App.requireAuth();
+  if (!me) return;
+
+  // ───────────── 조절판 ─────────────
+  /** 이 시간(분) 안에 움직임이 있으면 "접속 중" */
+  const ONLINE_MIN = 3;
+  /** 직함 순서 (앞일수록 위) */
+  const TITLE_ORDER = ['변호사', '사무장', '국장', '실장', '부장', '차장', '과장', '팀장', '대리', '주임', '사원'];
+  // ─────────────────────────────────
+
+  const out = document.getElementById('pplOut');
+  let people = [], teams = [], online = new Set(), away = {}, hasContact = true;
+  const today = App.ymdLocal(new Date());
+  const rank = (p) => { const i = TITLE_ORDER.indexOf(p.title || ''); return i < 0 ? 99 : i; };
+  const byRank = (a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'ko');
+  const tel = (v) => String(v || '').replace(/[^0-9+]/g, '');
+  const LEAVE = { annual: '연차', half_am: '오전 반차', half_pm: '오후 반차', sick: '병가', official: '공가', etc: '휴가' };
+
+  async function load() {
+    const [m, t, pr, lv] = await Promise.all([
+      App.loadMembers(),
+      App.loadTeams().catch(() => null),
+      sb.from('presence').select('user_id,last_seen_at'),
+      sb.from('leave_requests').select('user_id,kind,start_date,end_date').eq('status', 'approved').lte('start_date', today).gte('end_date', today),
+    ]);
+    people = (m || []).slice().sort(byRank);
+    hasContact = !people.length || 'phone' in people[0];
+    teams = t || [];
+    online = new Set(((pr && pr.data) || []).filter(x => Date.now() - new Date(x.last_seen_at) < ONLINE_MIN * 60000).map(x => x.user_id));
+    away = {}; ((lv && lv.data) || []).forEach(x => { away[x.user_id] = LEAVE[x.kind] || '휴가'; });
+    draw();
+  }
+
+  const state = (p) => away[p.id] ? `<span class="badge pending">${esc(away[p.id])}</span>` : online.has(p.id) ? '<span class="ppl-on" title="접속 중">접속 중</span>' : '';
+  function draw() {
+    const q = document.getElementById('pplQ').value.trim().toLowerCase();
+    const digits = q.replace(/\D/g, '');
+    const list = q ? people.filter(p => [p.name, p.title, p.dept, App.teamName(p.team_id), p.email].some(v => String(v || '').toLowerCase().includes(q))
+      || (digits.length >= 3 && (tel(p.phone) + ' ' + tel(p.ext)).includes(digits))) : people;
+    if (!list.length) { out.innerHTML = '<p class="muted">찾는 사람이 없습니다.</p>'; return; }
+    out.innerHTML = `<section class="card"><div class="gov-scroll"><table class="gov-table gov-grid ppl-table"><thead><tr><th>이름</th><th>직함</th><th>팀</th><th>휴대폰</th><th>내선</th><th>메일</th><th></th></tr></thead><tbody>
+        ${list.map(p => `<tr data-id="${esc(p.id)}"><td><button type="button" class="ppl-name" data-id="${esc(p.id)}">${App.avatar(p.id, 26)} <b>${esc(p.name)}</b></button> ${state(p)}</td>
+          <td>${esc(p.title || '-')}</td><td>${esc(App.teamName(p.team_id) || p.dept || '-')}</td>
+          <td>${p.phone ? `<a href="tel:${esc(tel(p.phone))}">${esc(p.phone)}</a>` : '<span class="muted">-</span>'}</td><td>${esc(p.ext || '-')}</td>
+          <td>${p.email ? `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : '-'}</td>
+          <td>${p.id === me.id ? '' : `<button type="button" class="btn sm ghost" data-chat="${esc(p.id)}">채팅</button>`}</td></tr>`).join('')}
+        </tbody></table></div></section>`;
+  }
+
+  // 한 사람 자세히
+  function openPerson(id) {
+    const p = people.find(x => x.id === id); if (!p) return;
+    const w = document.createElement('div'); w.className = 'modal-back'; w.id = 'pplDialog';
+    const row = (k, v) => v ? `<tr><th>${k}</th><td>${v}</td></tr>` : '';
+    w.innerHTML = `<div class="card modal ppl-modal">
+      <div class="me-head">${App.avatar(p.id, 64)}<div><h2>${esc(p.name)} ${state(p)}</h2><p class="muted">${esc([p.title, App.teamName(p.team_id) || p.dept].filter(Boolean).join(' · '))}</p></div></div>
+      <table class="gov-table"><tbody>
+        ${row('휴대폰', p.phone ? `<a href="tel:${esc(tel(p.phone))}">${esc(p.phone)}</a>` : '<span class="muted">아직 없음</span>')}${row('내선', esc(p.ext || ''))}
+        ${row('메일', p.email ? `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : '')}${row('부서', esc(p.dept || ''))}</tbody></table>
+      <div class="btn-row">
+        ${p.phone ? `<a class="btn" href="tel:${esc(tel(p.phone))}">전화</a>` : ''}
+        ${p.id !== me.id ? `<button class="btn" type="button" data-chat="${esc(p.id)}">채팅</button>` : ''}
+        ${p.id === me.id || me.role === 'admin' ? `<button class="btn ghost" type="button" data-edit="${esc(p.id)}">연락처 고치기</button>` : ''}
+        <button class="btn ghost" type="button" data-close style="margin-left:auto">닫기</button>
+      </div></div>`;
+    document.body.appendChild(w);
+    w.addEventListener('click', (e) => { if (e.target === w || e.target.closest('[data-close]')) w.remove();
+      const ed = e.target.closest('[data-edit]'); if (ed) { w.remove(); openEdit(ed.dataset.edit); } });
+  }
+  // 연락처 고치기 (본인, 또는 관리자)
+  function openEdit(id) {
+    const p = people.find(x => x.id === id); if (!p) return;
+    if (!hasContact) return App.toast('연락처 저장은 DB 029 를 적용한 뒤에 됩니다.', true);
+    const w = document.createElement('div'); w.className = 'modal-back';
+    w.innerHTML = `<form class="card modal ppl-modal"><h2>${esc(p.name)} 연락처</h2>
+      <label>휴대폰<input type="tel" name="phone" maxlength="20" value="${esc(p.phone || '')}" placeholder="010-1234-5678" inputmode="tel"></label>
+      <label>내선 번호<input type="text" name="ext" maxlength="10" value="${esc(p.ext || '')}" placeholder="예) 201" inputmode="numeric"></label>
+      <p class="muted">재직 중인 직원에게만 보입니다. 비워 두면 지워집니다.</p>
+      <div class="btn-row"><button class="btn" type="submit">저장</button><button class="btn ghost" type="button" data-close>취소</button></div></form>`;
+    document.body.appendChild(w);
+    w.addEventListener('click', (e) => { if (e.target === w || e.target.closest('[data-close]')) w.remove(); });
+    w.querySelector('form').addEventListener('submit', async (e) => {
+      e.preventDefault(); const f = e.target, btn = f.querySelector('[type=submit]'); btn.disabled = true;
+      const { error } = await sb.rpc('set_contact', { p_user: p.id, p_phone: f.phone.value.trim(), p_ext: f.ext.value.trim() });
+      if (error) { btn.disabled = false; return App.toast(App.errMsg(error), true); }
+      w.remove(); App.toast('연락처를 저장했습니다.'); load();
+    });
+  }
+  async function openChat(id) {
+    const { data, error } = await sb.rpc('chat_open_dm', { p_user: id });
+    const room = data && (data.id || (Array.isArray(data) && data[0] && data[0].id) || (typeof data === 'string' ? data : ''));
+    if (error || !room) return App.toast(error ? App.errMsg(error) : '채팅방을 열지 못했습니다.', true);
+    location.href = 'chat.html#' + encodeURIComponent(room);
+  }
+
+  out.addEventListener('click', (e) => {
+    const c = e.target.closest('[data-chat]'); if (c) return openChat(c.dataset.chat);
+    const b = e.target.closest('.ppl-name'); if (b) openPerson(b.dataset.id);
+  });
+  document.addEventListener('click', (e) => { const c = e.target.closest('#pplDialog [data-chat]'); if (c) openChat(c.dataset.chat); });
+  document.getElementById('pplQ').addEventListener('input', draw);
+  document.getElementById('pplMine').onclick = () => openEdit(me.id);
+  load().catch((err) => { out.innerHTML = `<p class="bad-text">${esc(App.errMsg(err))}</p>`; });
+})();
+</script>
+</body>
+</html>
