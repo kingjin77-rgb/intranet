@@ -76,7 +76,7 @@ async function loadKeys() {
     lawOc: m.get('LAW_OC') || Deno.env.get('LAW_OC') || '',
     // 공공데이터포털 키는 건축물대장에 쓰는 키와 같은 것이다
     dataKey: m.get('DATA_GO_KR_KEY') || Deno.env.get('BLDG_API_KEY') || '',
-    mcpToken: Deno.env.get('MCP_ACCESS_TOKEN') || '',
+    mcpToken: m.get('MCP_ACCESS_TOKEN') || Deno.env.get('MCP_ACCESS_TOKEN') || '',
     limit: Number.isFinite(limit) ? limit : DEFAULT_DAILY_LIMIT,
   };
 }

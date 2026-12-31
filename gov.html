@@ -12,11 +12,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="인트라넷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=9.12.0">
+<link rel="stylesheet" href="style.css?v=9.13.0">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=9.12.0"></script>
-<script src="app.js?v=9.12.0"></script>
-<script src="xmas.js?v=9.12.0"></script>
+<script src="config.js?v=9.13.0"></script>
+<script src="app.js?v=9.13.0"></script>
+<script src="xmas.js?v=9.13.0"></script>
 </head>
 <body>
 <main class="container">
@@ -58,7 +58,14 @@
     <p class="muted">국토교통부 실거래가 자료입니다. 한 달 치를 보여 주며, 신고가 늦게 올라오는 거래는 나중에 추가됩니다.</p>
     <div id="tradeOut"></div>
   </section>
-  <section class="card" data-pane="land" hidden><div class="gov-wait"></div></section>
+  <section class="card" data-pane="land" hidden>
+    <form id="landForm" class="gov-form">
+      <input type="search" id="landQ" maxlength="80" placeholder="예) 강남구 개포동 12  ·  분당구 정자동 산 110-1" required>
+      <button class="btn" type="submit">조회</button>
+    </form>
+    <p class="muted">동 이름과 번지(지번)를 넣어 주세요. 국토교통부 토지특성·개별공시지가 자료(브이월드)이며, 소유자 정보는 나오지 않습니다.</p>
+    <div id="landOut"></div>
+  </section>
 </main>
 <script>
 (async () => {
@@ -83,17 +90,15 @@
   document.getElementById('govTabs').addEventListener('click', (e) => { const b = e.target.closest('.tab'); if (b) { show(b.dataset.tab); history.replaceState(null, '', '#' + b.dataset.tab); } });
   if (['law', 'bldg', 'trade', 'land'].includes(location.hash.slice(1))) show(location.hash.slice(1));
 
-  // 토지·공시지가: 국토부가 이 자료를 브이월드로 옮겨서 키가 따로 필요하다
-  document.querySelectorAll('.gov-wait').forEach(d => { d.innerHTML = `<p><b>토지·공시지가는 브이월드 키가 따로 필요합니다.</b></p>
-    <p class="muted">국토교통부가 개별공시지가·토지특성 자료를 브이월드(vworld.kr)로 옮겨, 공공데이터포털 키로는 조회되지 않습니다. 브이월드 인증키가 생기면 이 탭을 열겠습니다.</p>`; });
   gov({ action: 'status' }).then((s) => {
     if (!s.law) document.getElementById('lawNote').textContent = '국가법령정보 키가 없어 검색할 수 없습니다. 관리자에게 알려 주세요.';
     if (!s.data) ['bldgOut', 'tradeOut'].forEach(id => { document.getElementById(id).innerHTML = '<p class="muted">공공데이터포털 키가 없어 조회할 수 없습니다. 관리자에게 알려 주세요.</p>'; });
+    if (!s.land) document.getElementById('landOut').innerHTML = '<p class="muted">브이월드 키가 없어 조회할 수 없습니다. 관리자에게 알려 주세요.</p>';
   }).catch(() => {});
 
   // ───────────── 주소 → 법정동 코드 (data/bdong.txt, 처음 쓸 때 한 번만 받는다) ─────────────
   let _dongs;
-  const loadDongs = () => _dongs || (_dongs = fetch('data/bdong.txt?v=9.12.0').then(r => { if (!r.ok) throw new Error('법정동 목록을 받지 못했습니다'); return r.text(); })
+  const loadDongs = () => _dongs || (_dongs = fetch('data/bdong.txt?v=9.13.0').then(r => { if (!r.ok) throw new Error('법정동 목록을 받지 못했습니다'); return r.text(); })
     .then(t => t.split('\n').filter(Boolean).map(l => { const i = l.indexOf('\t'); const name = l.slice(i + 1); return { code: l.slice(0, i), name, parts: name.split(' ') }; }))
     .catch((e) => { _dongs = null; throw e; }));
   // 글자 조각이 주소의 각 마디와 차례대로 맞는지: "강남" → 강남구, "서울" → 서울특별시. 마지막 조각은 주소의 마지막 마디여야 한다.
@@ -146,6 +151,37 @@
             <td>지상 ${n1(t.up)}${t.down ? ' / 지하 ' + n1(t.down) : ''}</td><td>${t.hhld ? n1(t.hhld) : '-'}</td><td>${t.totArea ? n1(t.totArea) + '㎡' : '-'}</td><td>${t.bcRat ? n1(t.bcRat) + '%' : '-'}</td><td>${t.vlRat ? n1(t.vlRat) + '%' : '-'}</td><td>${esc(t.useApr) || '-'}</td></tr>`).join('')}
           </tbody></table></div>` : '');
       } catch (err) { bOut.innerHTML = `<p class="bad-text">${esc(err.message)}</p>`; }
+    });
+  });
+
+  // ───────────── 토지 특성 · 개별공시지가 ─────────────
+  const lOut = document.getElementById('landOut');
+  const wonM2 = (v) => v ? `${n1(v)}원/㎡` : '-';
+  document.getElementById('landForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const m = document.getElementById('landQ').value.trim().match(/^(.+?)\s*(산)?\s*(\d{1,4})(?:\s*-\s*(\d{1,4}))?\s*(?:번지)?$/);
+    if (!m) return App.toast('동 이름 뒤에 번지를 넣어 주세요. 예) 개포동 12', true);
+    lOut.innerHTML = '<p class="muted">찾는 중…</p>';
+    try { _dongsNow = await loadDongs(); } catch (err) { lOut.innerHTML = `<p class="bad-text">${esc(err.message)}</p>`; return; }
+    choose(lOut, findDongs(m[1], true), async (d) => {
+      lOut.innerHTML = '<p class="muted">토지 정보를 불러오는 중…</p>';
+      try {
+        // 필지 번호(PNU) = 법정동 코드 10자리 + 일반 1 / 산 2 + 본번 4자리 + 부번 4자리
+        const r = await gov({ action: 'land', pnu: d.code + (m[2] ? '2' : '1') + m[3].padStart(4, '0') + (m[4] || '0').padStart(4, '0') });
+        const lot = `${d.name} ${m[2] ? '산 ' : ''}${m[3]}${m[4] ? '-' + m[4] : ''}`;
+        if (!r.info && !r.prices.length) { lOut.innerHTML = `<p class="muted"><b>${esc(lot)}</b> 의 토지 자료가 없습니다. 번지를 다시 확인해 주세요.</p>`; return; }
+        const row = (k, v) => v && v !== '-' ? `<tr><th>${k}</th><td>${v}</td></tr>` : '';
+        const c = r.info, zone = c ? [c.zone1, c.zone2].filter(z => z && z !== '지정되지않음').map(esc).join(' · ') : '';
+        const total = c && c.area && c.price ? Math.round(c.area * c.price / 10000) : 0;
+        lOut.innerHTML = `<h3 class="gov-h">${esc(lot)}</h3>` + (c ? `<h4>토지 특성 <span class="count">${esc(c.year)}년 기준</span></h4><table class="gov-table"><tbody>
+          ${row('지목', esc(c.jimok))}${row('면적', area(c.area))}${row('용도지역', zone)}${row('이용 상황', esc(c.use))}${row('지형', esc([c.height, c.shape].filter(Boolean).join(' · ')))}${row('도로 접면', esc(c.road))}
+          ${row('개별공시지가', c.price ? `<b>${wonM2(c.price)}</b>` : '')}${row('공시지가 × 면적', total ? won(total) + ' <small class="muted">(참고용 단순 계산)</small>' : '')}</tbody></table>` : '')
+          + (r.prices.length ? `<h4>개별공시지가 <span class="count">최근 ${r.prices.length}년</span></h4>
+          <div class="gov-scroll"><table class="gov-table gov-list"><thead><tr><th>기준 연도</th><th>공시지가 (원/㎡)</th><th>전년 대비</th><th>공시일</th></tr></thead><tbody>
+          ${r.prices.map((p, i) => { const prev = r.prices[i + 1], diff = prev && prev.price ? (p.price - prev.price) / prev.price * 100 : null;
+            return `<tr><td>${esc(p.year)}</td><td><b>${n1(p.price)}</b></td><td>${diff === null ? '-' : (diff > 0 ? '+' : '') + diff.toFixed(1) + '%'}</td><td>${esc(p.date) || '-'}</td></tr>`; }).join('')}
+          </tbody></table></div>` : '');
+      } catch (err) { lOut.innerHTML = `<p class="bad-text">${esc(err.message)}</p>`; }
     });
   });
 
